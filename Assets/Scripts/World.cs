@@ -42,7 +42,7 @@ public class World
     public enum NS { Walk, Act, Rage, Detour, Investigate, Chase, Search, Caught, Lure }
     public NS ns = NS.Walk; int ri; float nT, nT2; public float sus; Prank curPrank; Vector2 lastSeen; Prop detourProp; float detourDur; Pose detourPose;
     public ActDef curAct; Prop curProp; SpriteRenderer cone, bubble, bubbleIcon, mark; TextMesh markT; float rageTotal;
-    Color nbTint = Color.white; float caughtT;
+    Color nbTint = Color.white; float caughtT; SpriteRenderer brawl;
 
     // particles
     class Part { public SpriteRenderer sr; public Vector2 v; public float life, max, s0, s1, grav, spin; public Color c; }
@@ -68,6 +68,8 @@ public class World
         progBg = SR("progbg", Art.Circle, new Color(0, 0, 0, .5f), 48, root); progBg.transform.localScale = Vector3.one * .55f; progBg.enabled = false;
         progFill = SR("progfill", Art.Circle, Art.Green, 49, root); progFill.enabled = false;
         tapMark = SR("tap", Art.Ring, new Color(1, 1, 1, 0), 9, root);
+        brawl = SR("brawl", Art.Puff, Color.white, 170, root); brawl.enabled = false;
+        for (int i = 0; i < 4; i++) { var limb = SR("limb", i % 2 == 0 ? Art.Neighbour.arm : Art.Player.leg, Color.white, 169, brawl.transform); limb.transform.localPosition = new Vector3(Mathf.Cos(i * 1.57f) * .45f, Mathf.Sin(i * 1.57f) * .4f, 0); limb.transform.localRotation = Quaternion.Euler(0, 0, i * 90 + 45); limb.transform.localScale = Vector3.one * .45f; limb.gameObject.SetActive(false); }
     }
 
     public void Destroy() { if (root != null) UnityEngine.Object.Destroy(root.gameObject); }
@@ -395,7 +397,9 @@ public class World
     {
         if (ns == NS.Caught)
         {
-            caughtT += dt; nb.moving = false;
+            caughtT += dt; nb.moving = false; nb.root.gameObject.SetActive(caughtT > 1.6f);
+            brawl.enabled = caughtT < 1.6f; foreach (Transform l in brawl.transform) l.gameObject.SetActive(brawl.enabled);
+            brawl.transform.position = nb.pos + new Vector2(0, 1.1f) + Random2(.08f); brawl.transform.localScale = new Vector3(2.8f + Mathf.Sin(caughtT * 31) * .25f, 2.3f + Mathf.Cos(caughtT * 27) * .2f, 1); brawl.transform.localRotation = Quaternion.Euler(0, 0, caughtT * 400);
             if (UnityEngine.Random.value < dt * 14) Burst(nb.pos + new Vector2(nb.face * .4f, 1.2f), 1, Color.white, 2.5f, .5f, Art.Puff, .9f);
             if (UnityEngine.Random.value < dt * 8) Burst(nb.pos + new Vector2(nb.face * .4f, 1.6f), 1, Art.Yellow, 3f, .5f, Art.Star, .35f);
             if (caughtT > 1.8f && !over) Finish("caught");
@@ -411,7 +415,7 @@ public class World
             {
                 if (sees) { if (sus <= 0) Sfx.Play("huh", .7f); sus += dt / .45f; lastSeen = pl.pos; }
                 else sus = Mathf.Max(0, sus - dt * 1.2f);
-                if (sus >= 1) { ns = NS.Chase; sus = 1; Sfx.Play("spot"); slowmo?.Invoke(.35f); shake?.Invoke(.25f); popup?.Invoke(nb.pos + new Vector2(0, 2.8f), "HEY!", Art.Red); CancelSetup(); }
+                if (sus >= 1) { ns = NS.Chase; sus = 1; nb.pose = Pose.Stand; nb.pivot.localRotation = Quaternion.identity; Sfx.Play("spot"); slowmo?.Invoke(.35f); shake?.Invoke(.25f); popup?.Invoke(nb.pos + new Vector2(0, 2.8f), "HEY!", Art.Red); CancelSetup(); }
             }
             else
             {
@@ -422,12 +426,13 @@ public class World
         switch (ns)
         {
             case NS.Walk:
-                CheckPass();
-                if (StepPath(nb, speed, dt) && ns == NS.Walk)
+                { var prev = nb.pos; bool arrived = StepPath(nb, speed, dt); CheckPass(prev); if (ns != NS.Walk) break;
+                if (arrived)
                 {
                     ns = NS.Act; nT = curAct.dur; nb.pose = curAct.pose; if (curAct.face != 0) nb.face = curAct.face;
                     var k = curProp.prank; if (k != null && k.armed) Trigger(k);
-                }
+                    else if (curProp.d.link != null) { var lk = PropOf(curProp.d.link)?.prank; if (lk != null && lk.armed) Trigger(lk); }
+                } }
                 break;
             case NS.Act:
                 nT -= dt; if (nT <= 0) { ri++; StartAct(); }
@@ -435,8 +440,8 @@ public class World
             case NS.Detour: case NS.Lure: case NS.Investigate:
                 if (nT < 0)
                 {
-                    CheckPass();
-                    if (StepPath(nb, speed, dt))
+                    var prev = nb.pos; bool arrived = StepPath(nb, speed, dt); CheckPass(prev); if (ns == NS.Rage) break;
+                    if (arrived)
                     {
                         nT = detourDur; nb.pose = detourPose; nT2 = 0;
                         if (ns == NS.Lure || ns == NS.Detour) nb.face = detourProp.d.x >= nb.pos.x ? 1 : -1;
@@ -456,7 +461,10 @@ public class World
                 {
                     nb.pivot.localRotation = Quaternion.identity; nb.pivot.localPosition = Vector3.zero; nbTint = Color.white;
                     var after = curPrank != null && curPrank.d.after != null ? PropOf(curPrank.d.after) : null;
+                    var linked = curProp != null && curProp.d.link != null ? PropOf(curProp.d.link)?.prank : null;
                     if (after != null) GoDetour(after, curPrank.d.afterDur, Pose.Use, NS.Detour);
+                    else if (rageFromWalk) StartAct();                                   // tripped on the way: carry on to the same activity
+                    else if (linked != null && linked.armed && curPrank.prop == curProp) StartAct(); // sits back down -> linked prank (combo!)
                     else { ri++; StartAct(); }
                 }
                 break;
@@ -494,19 +502,22 @@ public class World
         }
     }
 
-    void CheckPass()
+    void CheckPass(Vector2 prev)
     {
         foreach (var k in pranks)
         {
             if (!k.armed) continue; var p = k.prop; if (!p.d.pass) continue;
-            if (p.d.kind == "stairspot") { if (nb.pos.y > 1.6f && nb.pos.y < FH - 1.6f) Trigger(k); }
-            else if (Mathf.Abs(nb.pos.y - FloorY(p.d.floor)) < .1f && Mathf.Abs(nb.pos.x - p.d.x) < .35f) Trigger(k);
+            if (p.d.kind == "stairspot") { float mid = FH * .5f; if ((nb.pos.y > 1.2f && nb.pos.y < FH - 1.2f) || (prev.y - mid) * (nb.pos.y - mid) < 0) Trigger(k); }
+            else if (Mathf.Abs(nb.pos.y - FloorY(p.d.floor)) < .1f && (Mathf.Abs(nb.pos.x - p.d.x) < .35f || (prev.x - p.d.x) * (nb.pos.x - p.d.x) < 0)) Trigger(k);
             if (ns == NS.Rage) return;
         }
     }
 
+    bool rageFromWalk;
     void Trigger(Prank k)
     {
+        rageFromWalk = ns == NS.Walk || ns == NS.Detour || ns == NS.Lure || ns == NS.Investigate;
+        if (ns == NS.Detour || ns == NS.Lure || ns == NS.Investigate) rageFromWalk = nT < 0 || ns == NS.Lure;
         k.armed = false; k.done = true; pranksDone++; curPrank = k;
         bool combo = anger > .12f; score += k.d.pts; if (combo) { combos++; score += Levels.ComboBonus; }
         anger = Mathf.Min(1, anger + .62f);
@@ -549,14 +560,15 @@ public class World
         if (UnityEngine.Random.value < dt * 6) Burst(nb.pos + new Vector2(nb.face * -.2f, 2.3f), 1, Color.white, 1f, .7f, Art.Puff, .25f, -2f);
     }
 
+    static Vector2 Random2(float r) => new Vector2(UnityEngine.Random.Range(-r, r), UnityEngine.Random.Range(-r, r));
     void Caught()
     {
         if (ns == NS.Caught) return;
-        ns = NS.Caught; caughtT = 0; nb.path.Clear(); CancelSetup(); pendingProp = null; if (pl != null) pl.path.Clear();
+        ns = NS.Caught; caughtT = 0; nb.path.Clear(); nb.pose = Pose.Stand; nb.pivot.localRotation = Quaternion.identity; nb.pivot.localPosition = Vector3.zero; CancelSetup(); pendingProp = null; if (pl != null) pl.path.Clear();
         if (pl != null) pl.root.gameObject.SetActive(false);
         nb.pos = new Vector2(pl.pos.x - nb.face * .3f, nb.pos.y);
         Sfx.Play("caught"); Sfx.Play("grumble", 1, 1.2f); shake?.Invoke(.6f); slowmo?.Invoke(.5f);
-        popup?.Invoke(nb.pos + new Vector2(0, 3.2f), "GOTCHA!", Art.Red);
+        popup?.Invoke(nb.pos + new Vector2(0, 3.6f), "GOTCHA!", Art.Red);
     }
 
     void Finish(string r)
@@ -673,7 +685,7 @@ public class World
         for (int i = 0; i < n; i++)
         {
             Part p = parts.Find(q => q.life <= 0);
-            if (p == null) { if (parts.Count > 260) return; p = new Part { sr = SR("p", s, c, 60, fxRoot) }; parts.Add(p); }
+            if (p == null) { if (parts.Count > 260) return; p = new Part { sr = SR("p", s, c, 150, fxRoot) }; parts.Add(p); }
             p.sr.enabled = true; p.sr.sprite = s; p.c = c; float a = UnityEngine.Random.value * Mathf.PI * 2; float v = spd * UnityEngine.Random.Range(.4f, 1f);
             p.v = new Vector2(Mathf.Cos(a) * v, Mathf.Abs(Mathf.Sin(a)) * v * .9f + (grav < 0 ? spd * .3f : 0)); if (n == 1) p.v *= .5f;
             p.life = p.max = life * UnityEngine.Random.Range(.7f, 1.2f); p.s0 = size; p.s1 = size * .4f; p.grav = grav; p.spin = UnityEngine.Random.Range(-200f, 200f);
@@ -700,6 +712,7 @@ public class World
         if (c == "complete") { foreach (var k in pranks) if (!k.done) { k.done = true; pranksDone++; score += k.d.pts; } score += (pranks.Count - 1) * Levels.ComboBonus; combos = pranks.Count - 1; Finish("win"); }
         if (c == "pos" && pl != null) { var a = arg.Split(','); pl.pos = new Vector2(float.Parse(a[0], System.Globalization.CultureInfo.InvariantCulture), FloorY(int.Parse(a[1]))); pl.path.Clear(); }
         if (c == "nbpos") { var a = arg.Split(','); nb.pos = new Vector2(float.Parse(a[0], System.Globalization.CultureInfo.InvariantCulture), FloorY(int.Parse(a[1]))); StartAct(); }
+        if (c == "ghost" && pl != null) { hidden = true; pl.root.gameObject.SetActive(false); }
         if (c == "time") timeLeft = float.Parse(arg, System.Globalization.CultureInfo.InvariantCulture);
     }
     public string Dump() => $"DUMP ns={ns} ri={ri} nb={nb.pos} pl={(pl != null ? pl.pos.ToString() : "-")} hidden={hidden} pranks={pranksDone}/{pranks.Count} score={score} anger={anger:0.00} inv={string.Join(",", inventory)} t={timeLeft:0}";

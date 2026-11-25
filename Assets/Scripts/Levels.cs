@@ -6,7 +6,7 @@ public enum Pose { Stand, Sit, Lie, Use, Bath, Look }
 
 public class PropDef
 {
-    public string id, kind, gives; public float x; public int floor;
+    public string id, kind, gives, link; public float x; public int floor;
     public bool hide, exit, pass, lure, front, flip;
 }
 public class PrankDef { public string prop, item, name; public float setup; public Fx fx; public int pts; public string after; public float afterDur; }
@@ -36,6 +36,7 @@ public class LevelDef
             if (f == "hide") p.hide = true; else if (f == "exit") p.exit = true; else if (f == "pass") p.pass = true;
             else if (f == "lure") p.lure = true; else if (f == "front") p.front = true; else if (f == "flip") p.flip = true;
             else if (f.StartsWith("gives:")) p.gives = f.Substring(6);
+            else if (f.StartsWith("link:")) p.link = f.Substring(5);
         }
         props.Add(p); return this;
     }
@@ -70,15 +71,16 @@ public static class Levels
         string[] H0 = { "Hall|hall", "Living Room|living", "Kitchen|kitchen" };
 
         // ================= SEASON 1: HOME SWEET HOME
-        all.Add(new LevelDef { title = "Rise and Grump", season = 0, time = 150, min = 2,
-            hint = "Watch where he goes next (top right). Tap furniture to grab items and set pranks before he gets there." }
+        all.Add(new LevelDef { title = "Rise and Grump", season = 0, time = 160, min = 2,
+            hint = "He can only see the way he's facing. Sneak behind him, grab items, and set pranks where he's going next (top right)." }
             .R0(H0)
             .P("door", "door", .9f, 0, "exit").P("rug", "rug", 3.4f, 0, "pass").P("coats", "coatrack", 5.6f, 0, "hide")
-            .P("tv", "tv", 8.0f).P("sofa", "sofa", 10.2f).P("plant", "plant", 11.9f).P("shelf", "bookshelf", 13.1f, 0, "gives:whoopee")
-            .P("table", "table", 15.6f, 0, "gives:banana").P("fridge", "fridge", 17.5f).P("stove", "stove", 19.1f).P("cup", "cupboard", 20.3f, 0, "gives:hotsauce")
+            .P("shelf", "bookshelf", 7.7f, 0, "gives:whoopee").P("sofa", "sofa", 9.9f, 0, "link:tv").P("tv", "tv", 12.2f).P("plant", "plant", 13.4f)
+            .P("table", "table", 15.3f, 0, "gives:banana").P("fridge", "fridge", 17.0f).P("stove", "stove", 18.5f).P("cup", "cupboard", 18.5f, 0, "gives:hotsauce")
+            .P("closet", "wardrobe", 20.2f, 0, "hide")
             .K("rug", "banana", 1.4f, Fx.Slip, "Banana Rug").K("sofa", "whoopee", 1.4f, Fx.Gas, "Whoopee Cushion")
             .K("tv", null, 2f, Fx.Zap, "Scrambled TV").K("fridge", "hotsauce", 1.8f, Fx.Burn, "Hot Sauce Milk")
-            .A("fridge", 6, Pose.Use, 1).A("sofa", 10, Pose.Sit, -1).A("door", 4, Pose.Use, -1));
+            .A("sofa", 10, Pose.Sit, 1).A("fridge", 6, Pose.Use, 1).A("door", 4, Pose.Use, -1));
 
         all.Add(new LevelDef { title = "Bath Night", season = 0, time = 210, min = 3,
             hint = "Upstairs is open! He can't see you with his eyes shut in the bath or in bed. Hide in wardrobes if he turns your way." }
@@ -112,7 +114,7 @@ public static class Levels
             hint = "It's his birthday. Polly the parrot squawks too, so sneak past both pets. Chain pranks while he's still fuming for COMBOS." }
             .R0(H0).R1("Landing|landing", "Bedroom|bed", "Bathroom|bath").Stairs(3.0f, 6.4f)
             .P("door", "door", .9f, 0, "exit").P("coats", "coatrack", 2.1f, 0, "hide")
-            .P("tv", "tv", 8.0f).P("sofa", "sofa", 10.2f).P("parrot", "perch", 12.9f)
+            .P("tv", "tv", 8.0f).P("sofa", "sofa", 10.2f, 0, "link:tv").P("parrot", "perch", 12.9f)
             .P("cake", "caketable", 15.6f).P("fridge", "fridge", 17.4f).P("stove", "stove", 19.0f).P("cup", "cupboard", 20.4f, 0, "gives:soap")
             .P("phone", "phone", 1.0f, 1, "lure").P("pic", "picture", 2.6f, 1).P("drawer", "drawer", 5.6f, 1, "gives:marker")
             .P("bed", "bed", 9.4f, 1, "hide").P("toys", "toybox", 11.4f, 1, "gives:spider").P("ward2", "wardrobe", 13.0f, 1, "hide")
@@ -157,6 +159,22 @@ public static class Levels
             .A("grill", 6, Pose.Use, 1).A("bar", 6, Pose.Sit, 1).A("pool", 8, Pose.Bath, 1, true).A("jacuzzi", 7, Pose.Bath, 1, true).A("hammock", 6, Pose.Lie, 1, true).A("bed", 6, Pose.Lie, 1, true)
             .Pet("gull", 14.6f, 0));
 
+        all.Add(new LevelDef { title = "Sunset Luau", season = 1, time = 250, min = 4,
+            hint = "Two greedy gulls guard the resort. Switch on the boom box to pull him off his route, then rig the spot he walks to next." }
+            .R0(B0).R1("Balcony|balcony", "Suite|suite", "Spa|spa").Stairs(3.0f, 6.4f)
+            .P("door", "gate", .7f, 0, "exit").P("bucket", "fishbucket", 1.7f, 0, "gives:sardines").P("lounger", "lounger", 4.6f)
+            .P("hut", "cabana", 6.3f, 0, "hide")
+            .P("bar", "tikibar", 9.0f).P("box", "boombox", 11.4f, 0, "lure").P("cooler", "cooler", 13.0f, 0, "gives:itch")
+            .P("pool", "poolside", 16.2f).P("crate", "crate", 18.4f, 0, "gives:fireworks").P("shower", "shower", 20.0f)
+            .P("scope", "telescope", 1.6f, 1).P("plant0", "palm", 4.6f, 1, "hide")
+            .P("bed", "bed", 9.4f, 1, "hide").P("mini", "minibar", 11.6f, 1, "gives:bubbles").P("ward", "wardrobe", 13.0f, 1, "hide")
+            .P("jacuzzi", "jacuzzi", 16.2f, 1, "front").P("plant", "palm", 19.8f, 1, "hide")
+            .K("lounger", "sardines", 1.6f, Fx.Scare, "Seagull Snack", 15).K("bar", "fireworks", 1.6f, Fx.Boom, "Fizz-Bang Punch")
+            .K("jacuzzi", "bubbles", 1.6f, Fx.Gas, "Foam Party").K("bed", "itch", 1.4f, Fx.Itch, "Itchy Sheets")
+            .K("shower", null, 2f, Fx.Freeze, "Glacier Shower").K("scope", null, 2f, Fx.Rage, "Greasy Eyepiece")
+            .A("lounger", 7, Pose.Lie, 1, true).A("bar", 6, Pose.Use, 1).A("scope", 5, Pose.Use, -1).A("jacuzzi", 7, Pose.Bath, 1, true).A("bed", 6, Pose.Lie, 1, true).A("shower", 5, Pose.Use, 1)
+            .Pet("gull", 3.0f, 0).Pet("gull", 14.6f, 0));
+
         // ================= SEASON 3: SPOOKY MANOR
         string[] M0 = { "Foyer|foyer", "Library|library", "Great Hall|greathall" };
         all.Add(new LevelDef { title = "Things That Go Bump", season = 2, time = 220, min = 3,
@@ -188,6 +206,21 @@ public static class Levels
             .K("portrait", "marker", 1.6f, Fx.Rage, "Ancestor Makeover").K("mirror", null, 2f, Fx.Scare, "Haunted Mirror")
             .K("throne", "candles", 1.6f, Fx.Burn, "Hot Seat").K("coffin", null, 2.2f, Fx.Fall, "Wobbly Coffin")
             .A("throne", 7, Pose.Sit, 1).A("cauldron", 6, Pose.Use, 1).A("portrait", 4, Pose.Use, -1).A("mirror", 5, Pose.Use, 1).A("coffin", 7, Pose.Lie, 1, true)
+            .Pet("cat", 12.6f, 0).Pet("bat", 1.0f, 1));
+        all.Add(new LevelDef { title = "Midnight Feast", season = 2, time = 260, min = 4,
+            hint = "The grand finale! Six pranks, a cat AND a bat. Plan a long combo chain around the fireplace and the coffin." }
+            .R0(M0).R1("Gallery|gallery", "Crypt|crypt", "Lab|lab").Stairs(3.0f, 6.4f)
+            .P("door", "bigdoor", .9f, 0, "exit").P("armor", "armor", 2.2f, 0, "hide")
+            .P("throne", "throne", 8.6f).P("fire", "fireplace", 10.9f).P("books", "oldshelf", 13.1f, 0, "gives:itch")
+            .P("organ", "organ", 16.0f).P("cauldron", "cauldron", 18.5f).P("chest", "chest", 20.3f, 0, "gives:frog")
+            .P("portrait", "portrait", 2.0f, 1).P("clock", "grandclock", 4.6f, 1, "hide")
+            .P("coffin", "coffin", 9.4f, 1).P("candle", "candelabra", 11.8f, 1, "gives:fireworks").P("trunk", "chest", 13.0f, 1, "gives:sheet")
+            .P("potions", "potiontable", 16.2f, 1, "gives:slime").P("mirror", "magicmirror", 19.6f, 1)
+            .P("stairs", "stairspot", 4.7f, 0, "pass")
+            .K("fire", "fireworks", 1.6f, Fx.Boom, "Chimney Fireworks", 15).K("coffin", "itch", 1.4f, Fx.Itch, "Itchy Coffin")
+            .K("mirror", "sheet", 1.6f, Fx.Scare, "Ghost in the Mirror").K("cauldron", "frog", 1.6f, Fx.Gas, "Toad Stew")
+            .K("organ", null, 2.2f, Fx.Zap, "Haunted Organ").K("stairs", "slime", 1.4f, Fx.Slip, "Slime Stairs")
+            .A("throne", 6, Pose.Sit, 1).A("fire", 5, Pose.Use, 1).A("organ", 6, Pose.Use, 1).A("cauldron", 5, Pose.Use, 1).A("mirror", 4, Pose.Use, 1).A("coffin", 7, Pose.Lie, 1, true)
             .Pet("cat", 12.6f, 0).Pet("bat", 1.0f, 1));
     }
 }

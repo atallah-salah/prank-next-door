@@ -22,7 +22,7 @@ public class Game : MonoBehaviour
     // popups
     class Pop { public TextMesh t, sh; public float life; public Vector3 v; }
     readonly List<Pop> pops = new List<Pop>();
-    float lastTouch = -9; Vector3 camPos; float menuT;
+    float dbgSpeed = 1; float lastTouch = -9; Vector3 camPos; float menuT;
 
     static readonly Dictionary<string, string> PropNames = new Dictionary<string, string> {
         {"tv","TV"},{"sofa","Sofa"},{"fridge","Fridge"},{"door","Front door"},{"stove","Stove"},{"bathtub","Bath"},{"bathsink","Wash-up"},{"bed","Bed"},
@@ -55,6 +55,7 @@ public class Game : MonoBehaviour
         else if (a[0] == "pause") Pause();
         else if (a[0] == "tap" && W != null) { var p = arg.Split(','); W.Tap(new Vector2(float.Parse(p[0], System.Globalization.CultureInfo.InvariantCulture), float.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture))); }
         else if (a[0] == "sneak") ToggleSneak();
+        else if (a[0] == "speed") dbgSpeed = float.Parse(arg, System.Globalization.CultureInfo.InvariantCulture);
         else if (a[0] == "dump" && W != null) Debug.Log(W.Dump());
         else if (W != null) W.Cheat(a[0], arg);
     }
@@ -70,7 +71,7 @@ public class Game : MonoBehaviour
     void Clear() { foreach (var g in new[] { menuRoot, seasonsRoot, episodesRoot, introRoot, hudRoot, pauseRoot, resultRoot }) g.SetActive(false); Time.timeScale = 1; }
     void LoadWorld(LevelDef d, bool demo)
     {
-        if (W != null) W.Destroy(); foreach (var p in pops) p.life = 0;
+        if (W != null) W.Destroy(); foreach (var p in pops) { p.life = 0; p.t.gameObject.SetActive(false); p.sh.gameObject.SetActive(false); }
         W = new World(d, demo);
         W.toast = Toast; W.popup = Popup; W.shake = s => shake = Mathf.Max(shake, s); W.slowmo = s => slowT = Mathf.Max(slowT, s);
         W.pranked = OnPrank; W.finished = OnFinished;
@@ -160,7 +161,7 @@ public class Game : MonoBehaviour
     {
         float dt = Time.unscaledDeltaTime;
         if (slowT > 0) { slowT -= dt; Time.timeScale = st == St.Play || st == St.Result ? .35f : Time.timeScale; if (slowT <= 0 && st != St.Pause) Time.timeScale = 1; }
-        if (W != null && st != St.Pause) W.Update(Time.deltaTime);
+        if (W != null && st != St.Pause) { float wdt = Time.deltaTime * dbgSpeed; while (wdt > 0) { float step = Mathf.Min(wdt, .05f); W.Update(step); wdt -= step; } }
         if (st == St.Play) { HandleInput(); UpdateHUD(dt); }
         if (st == St.Menu) { menuT += dt; }
         if (Input.GetKeyDown(KeyCode.Escape)) { if (st == St.Play) Pause(); else if (st == St.Pause) Resume(); }
@@ -265,7 +266,7 @@ public class Game : MonoBehaviour
         {
             p = new Pop(); p.sh = MkTM(-1); p.t = MkTM(0); pops.Add(p);
         }
-        p.t.text = p.sh.text = s; p.t.color = c; p.life = 1.6f; p.v = new Vector3(0, 1.0f, 0);
+        p.t.text = p.sh.text = s; p.t.color = c; p.life = 2.0f; p.v = new Vector3(0, 1.0f, 0);
         p.t.transform.position = new Vector3(at.x, at.y, 0); p.sh.transform.position = p.t.transform.position + new Vector3(.05f, -.05f, 0);
         p.t.gameObject.SetActive(true); p.sh.gameObject.SetActive(true);
     }
@@ -281,9 +282,9 @@ public class Game : MonoBehaviour
             if (p.life <= 0) continue; p.life -= dt;
             if (p.life <= 0) { p.t.gameObject.SetActive(false); p.sh.gameObject.SetActive(false); continue; }
             p.t.transform.position += p.v * dt * .6f; p.sh.transform.position = p.t.transform.position + new Vector3(.05f, -.05f, 0);
-            float age = 1.6f - p.life; float sc = Mathf.Min(1, age * 8) * (1 + Mathf.Max(0, .15f - age) * 3);
+            float age = 2.0f - p.life; float sc = Mathf.Min(1, age * 8) * (1 + Mathf.Max(0, .15f - age) * 3);
             p.t.transform.localScale = p.sh.transform.localScale = Vector3.one * sc;
-            float a = Mathf.Clamp01(p.life * 2); var c = p.t.color; c.a = a; p.t.color = c; p.sh.color = new Color(.1f, .05f, .12f, .8f * a);
+            float a = Mathf.Clamp01(p.life * 3); var c = p.t.color; c.a = a; p.t.color = c; p.sh.color = new Color(.1f, .05f, .12f, .8f * a);
         }
     }
     void Fade() { fadeA = 1; }
@@ -394,7 +395,7 @@ public class Game : MonoBehaviour
         }
         UI.Txt(inv.transform, "ITEMS", 14, new Color(1, 1, 1, .6f), TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, 10), new Vector2(100, 20), FontStyle.Bold);
         // toast
-        toastBg = UI.Panel(hr, "toast", new Color(0, 0, 0, 0), new Vector2(.5f, 0), new Vector2(0, 150), new Vector2(760, 54), 24); toastRT = toastBg.rectTransform;
+        toastBg = UI.Panel(hr, "toast", new Color(0, 0, 0, 0), new Vector2(.5f, 1), new Vector2(0, -170), new Vector2(700, 50), 24); toastRT = toastBg.rectTransform;
         toastT = UI.Txt(toastBg.transform, "", 22, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-30, 0), FontStyle.Bold);
 
         // ---------------- PAUSE
@@ -419,8 +420,8 @@ public class Game : MonoBehaviour
         for (int i = 0; i < 3; i++) { resStars[i] = UI.Img(rt, "star", Art.Star, Color.gray, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(.5f, .5f), new Vector2((i - 1) * 96, -170 - (i == 1 ? 8 : 0)), new Vector2(i == 1 ? 92 : 78, i == 1 ? 92 : 78)); }
         resRating = UI.Shadowed(UI.Txt(rt, "", 34, Color.white, TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -244), new Vector2(680, 44), FontStyle.Bold));
         resStats = UI.Txt(rt, "", 22, new Color(1, 1, 1, .9f), TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -286), new Vector2(680, 30));
-        resLine = UI.Txt(rt, "", 22, Art.Orange, TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -322), new Vector2(640, 30), FontStyle.Bold);
-        resBest = UI.Txt(rt, "", 20, new Color(1, 1, 1, .7f), TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -356), new Vector2(680, 28));
+        resLine = UI.Txt(rt, "", 22, Art.Orange, TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -336), new Vector2(620, 56), FontStyle.Bold);
+        resBest = UI.Txt(rt, "", 20, new Color(1, 1, 1, .7f), TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -384), new Vector2(680, 28));
         resBadge = UI.Panel(rt, "badge", Art.Pink, new Vector2(1, 1), new Vector2(-90, -150), new Vector2(170, 52), 24);
         UI.Shadowed(UI.Txt(resBadge.transform, "NEW RECORD!", 24, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, FontStyle.Bold));
         UI.Btn(rt, "RETRY", Art.Orange, new Vector2(.5f, 0), new Vector2(-220, 64), new Vector2(190, 72), () => StartLevel(curIdx), 28);
