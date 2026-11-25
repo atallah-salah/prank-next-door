@@ -52,15 +52,21 @@ for _ in range(60):
     if st=="ready": break
     time.sleep(3)
 print("draft state", st); assert st=="ready"
-# spot-check unrelated public pages are byte-identical between baseline and draft permalinks
-import random
-unrel=[k for k in remote if not k.startswith(PFX) and k!="/index.html" and not k.split('/')[-1].startswith(('.','_')) and not k.endswith('.toml')]
-random.seed(1); sample=random.sample(unrel, min(25,len(unrel)))
-for k in sample:
-    a=urllib.request.urlopen(f"https://{base}--atallah-games.netlify.app"+urllib.parse.quote(k), timeout=120).read()
-    b=urllib.request.urlopen(f"https://{did}--atallah-games.netlify.app"+urllib.parse.quote(k), timeout=120).read()
-    assert a==b, "draft differs on "+k
-print("draft preservation spot-check OK on", len(sample), "unrelated paths")
+# Verify draft vs planned map using API SHA1 listings only (no CDN downloads).
+def deploy_file_map(deploy_id):
+    out=[]; page=1
+    while True:
+        chunk=req("GET", f"/deploys/{deploy_id}/files?page={page}&per_page=100")
+        if not chunk: break
+        out+=chunk
+        if len(chunk)<100: break
+        page+=1
+    return {f["path"]:f["sha"] for f in out}
+draft_map=deploy_file_map(did)
+exp={k.lower():v for k,v in newmap.items()}; got={k.lower():v for k,v in draft_map.items()}
+bad=sorted(k for k in set(exp)|set(got) if exp.get(k)!=got.get(k))
+assert not bad, "draft API digest mismatch "+str(bad[:20])+" count="+str(len(bad))
+print("DIGEST_COMPARE draft_files", len(draft_map), "ok")
 if "--dry" in sys.argv: print("dry run: not activating"); sys.exit(0)
 cur=req("GET",f"/sites/{SITE}")["published_deploy"]["id"]
 assert cur==base, f"production changed meanwhile ({cur}); rerun"
