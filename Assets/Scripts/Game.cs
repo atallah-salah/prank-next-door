@@ -78,7 +78,7 @@ public class Game : MonoBehaviour
         cam.backgroundColor = Art.SeasonDark[d.season]; Sfx.SetSeason(d.season);
         FrameCamera(true);
     }
-    void ShowMenu() { Clear(); st = St.Menu; menuRoot.SetActive(true); LoadWorld(Levels.All[0], true); menuStars.text = "\u2605 " + TotalStars() + " / " + Levels.All.Count * 3; Fade(); }
+    void ShowMenu() { Clear(); st = St.Menu; menuRoot.SetActive(true); LoadWorld(Levels.All[0], true); menuStars.text = TotalStars() + " / " + Levels.All.Count * 3 + " STARS"; Fade(); }
     void ShowSeasons()
     {
         Clear(); st = St.Seasons; seasonsRoot.SetActive(true);
@@ -86,7 +86,7 @@ public class Game : MonoBehaviour
         {
             var c = seasonCards[s]; bool un = SeasonUnlocked(s); int got = 0, max = 0; foreach (var d in Levels.Season(s)) { got += Stars(Levels.IndexOf(d)); max += 3; }
             c.transform.Find("lock").gameObject.SetActive(!un);
-            c.transform.Find("stars").GetComponent<Text>().text = un ? "\u2605 " + got + "/" + max : (s == 1 ? "Clear S1 Episode 2" : "Clear S2 Episode 2");
+            c.transform.Find("stars").GetComponent<Text>().text = un ? got + " / " + max + " STARS" : (s == 1 ? "Clear S1 Episode 2" : "Clear S2 Episode 2");
             c.GetComponent<Button>().interactable = un;
         }
     }
@@ -102,8 +102,8 @@ public class Game : MonoBehaviour
             var b = UI.Btn(episodesRow, "", un ? Art.SeasonCol[s] : new Color(.45f, .42f, .5f), new Vector2(.5f, .5f), new Vector2(x0 + i * (wCard + gap), 0), new Vector2(wCard, 250), () => { if (LevelUnlocked(idx)) StartLevel(idx); });
             UI.Shadowed(UI.Txt(b.transform, "EPISODE " + (i + 1), 22, new Color(1, 1, 1, .85f), TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -34), new Vector2(-20, 30), FontStyle.Bold));
             UI.Shadowed(UI.Txt(b.transform, list[i].title, 30, Color.white, TextAnchor.MiddleCenter, new Vector2(0, .5f), new Vector2(1, .5f), new Vector2(0, 18), new Vector2(-24, 80), FontStyle.Bold));
-            string sline = un ? (Stars(idx) > 0 ? new string('\u2605', Stars(idx)) + new string('\u2606', 3 - Stars(idx)) : "NEW!") : "LOCKED";
-            UI.Shadowed(UI.Txt(b.transform, sline, 34, un ? Art.Yellow : Color.white, TextAnchor.MiddleCenter, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 62), new Vector2(-20, 40), FontStyle.Bold));
+            if (un && Stars(idx) > 0) for (int k = 0; k < 3; k++) UI.Img(b.transform, "star", Art.Star, k < Stars(idx) ? Art.Yellow : new Color(0, 0, 0, .25f), new Vector2(.5f, 0), new Vector2(.5f, 0), new Vector2(.5f, .5f), new Vector2((k - 1) * 46, 66), new Vector2(42, 42));
+            else UI.Shadowed(UI.Txt(b.transform, un ? "NEW!" : "LOCKED", 34, un ? Art.Yellow : Color.white, TextAnchor.MiddleCenter, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 66), new Vector2(-20, 40), FontStyle.Bold));
             UI.Txt(b.transform, un && Best(idx) > 0 ? "Best rating " + Best(idx) + "%" : list[i].pranks.Count + " pranks", 20, new Color(1, 1, 1, .85f), TextAnchor.MiddleCenter, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 28), new Vector2(-20, 26));
         }
     }
@@ -220,7 +220,7 @@ public class Game : MonoBehaviour
         timerT.text = Clock(W.timeLeft); timerT.color = W.timeLeft < 20 ? Color.Lerp(Color.white, Art.Red, Mathf.PingPong(Time.time * 3, 1)) : Color.white;
         int rating = cur.MaxScore > 0 ? Mathf.RoundToInt(W.score * 100f / cur.MaxScore) : 0;
         shownRating = Mathf.MoveTowards(shownRating, rating, dt * 60); ratingT.text = Mathf.RoundToInt(shownRating) + "%"; ratingFill.fillAmount = shownRating / 100f;
-        pranksT.text = "PRANKS  " + W.pranksDone + "/" + cur.pranks.Count + (W.pranksDone < cur.min ? "   (need " + cur.min + ")" : "   \u2714 EXIT OPEN");
+        pranksT.text = "PRANKS  " + W.pranksDone + "/" + cur.pranks.Count + (W.pranksDone < cur.min ? "   (need " + cur.min + ")" : "   EXIT OPEN!");
         pranksT.color = W.pranksDone >= cur.min ? Art.Green : Color.white;
         angerFill.fillAmount = W.anger; angerFill.color = Color.Lerp(Art.Orange, Art.Red, W.anger);
         angerFace.localRotation = Quaternion.Euler(0, 0, W.anger > .3f ? Mathf.Sin(Time.time * 30) * 6 * W.anger : 0);
@@ -304,7 +304,8 @@ public class Game : MonoBehaviour
         var tv = UI.Panel(menuRoot.transform, "tvframe", new Color(.16f, .1f, .2f, .92f), new Vector2(.5f, .5f), new Vector2(0, 70), new Vector2(720, 330), 40);
         UI.Img(tv.transform, "tvinner", Art.Panel(30), new Color(1, 1, 1, .06f), new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(680, 290), true);
         var onair = UI.Panel(tv.transform, "onair", Art.OnAir, new Vector2(.5f, 1), new Vector2(0, -36), new Vector2(170, 44), 20);
-        UI.Txt(onair.transform, "\u25cf ON AIR", 24, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, FontStyle.Bold);
+        UI.Txt(onair.transform, "ON AIR", 24, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(12, 0), Vector2.zero, FontStyle.Bold);
+        UI.Img(onair.transform, "dot", Art.Circle, Color.white, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(.5f, .5f), new Vector2(30, 0), new Vector2(16, 16));
         UI.Shadowed(UI.Txt(tv.transform, "PRANK", 92, Art.Yellow, TextAnchor.MiddleCenter, new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, 42), new Vector2(700, 110), FontStyle.Bold), 5);
         UI.Shadowed(UI.Txt(tv.transform, "NEXT DOOR", 64, Art.Orange, TextAnchor.MiddleCenter, new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, -36), new Vector2(700, 80), FontStyle.Bold), 4);
         UI.Txt(tv.transform, "Sneak in. Set the pranks. Don't get caught. The whole country is watching.", 22, new Color(1, 1, 1, .85f), TextAnchor.MiddleCenter, new Vector2(.5f, 0), new Vector2(.5f, 0), new Vector2(0, 40), new Vector2(660, 40));
@@ -433,7 +434,7 @@ public class Game : MonoBehaviour
         fade = UI.Img(C, "fade", Art.White, Color.black, Vector2.zero, Vector2.one, new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
         rotateRoot = UI.Full(C, "rotate").gameObject;
         var rr = UI.Img(rotateRoot.transform, "bg", Art.White, new Color(.1f, .06f, .14f, .96f), Vector2.zero, Vector2.one, new Vector2(.5f, .5f), Vector2.zero, Vector2.zero); rr.raycastTarget = true;
-        UI.Shadowed(UI.Txt(rotateRoot.transform, "\u21bb\nRotate your phone\nto landscape", 44, Color.white, TextAnchor.MiddleCenter, new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(600, 400), FontStyle.Bold), 3);
+        UI.Shadowed(UI.Txt(rotateRoot.transform, "Rotate your phone\nto landscape", 44, Color.white, TextAnchor.MiddleCenter, new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(600, 400), FontStyle.Bold), 3);
         rotateRoot.SetActive(false);
     }
 }
