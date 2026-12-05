@@ -19,13 +19,13 @@ public class World
     // ------------------------------------------------------------------ entities
     public class Prop
     {
-        public PropDef d; public Transform tr; public SpriteRenderer sr, icon, eyes; public Art.PropArt art; public bool taken; public Prank prank;
+        public PropDef d; public Transform tr; public SpriteRenderer sr, icon, eyes, glow, bait; public Art.PropArt art; public bool taken; public Prank prank;
         public float wobble; public float lureCd;
     }
     public class Prank { public PrankDef d; public Prop prop; public bool armed, done; }
     public class Actor
     {
-        public Transform root, pivot, head, body, armF, armB, legF, legB; public SpriteRenderer headSr, bodySr; public Art.Rig rig;
+        public Transform root, pivot, head, body, armF, armB, legF, legB, forearmF, forearmB, shinF, shinB; public SpriteRenderer headSr, bodySr; public Art.Rig rig;
         public Vector2 pos; public int face = 1; public Pose pose = Pose.Stand; public float phase, speed, scaleMul = 1; public bool moving;
         public List<Vector2> path = new List<Vector2>();
         public int Floor => pos.y > FH * .5f ? 1 : 0;
@@ -57,18 +57,18 @@ public class World
         foreach (var pd in d.props) AddProp(pd);
         foreach (var k in d.pranks) { var p = props.Find(q => q.d.id == k.prop); var pr = new Prank { d = k, prop = p }; p.prank = pr; pranks.Add(pr); }
         foreach (var pd in d.pets) AddPet(pd);
-        nb = MakeActor(Art.Neighbour, "Grumbold", 11, 1.0f); nb.speed = 2.3f;
+        nb = MakeActor(Art.Neighbour, "Grumbold", 11, 1.22f); nb.speed = 2.3f;
         var first = props.Find(q => q.d.id == d.routine[0].prop); nb.pos = new Vector2(first.d.x, FloorY(first.d.floor)); StartAct();
-        if (!demo) { pl = MakeActor(Art.Player, "Ziggy", 12, .82f); pl.pos = new Vector2(d.startX, 0); pl.speed = 2.7f; }
-        cone = SR("cone", ConeSprite(), Color.white, 6, root); cone.color = new Color(1, .95f, .5f, .14f);
+        if (!demo) { pl = MakeActor(Art.Player, "Ziggy", 12, .88f); pl.pos = new Vector2(d.startX, 0); pl.speed = 2.7f; }
+        cone = SR("cone", ConeSprite(), Color.white, 6, root); cone.color = new Color(.88f, .12f, .12f, .28f);
         bubble = SR("bubble", Art.Bubble, Color.white, 45, root); bubble.transform.localScale = Vector3.one * .9f;
         bubbleIcon = SR("bicon", Art.White, Color.white, 46, bubble.transform); bubble.enabled = false; bubbleIcon.enabled = false;
         var mg = new GameObject("mark"); mg.transform.SetParent(root); markT = mg.AddComponent<TextMesh>(); markT.font = Art.Font; markT.fontSize = 64; markT.characterSize = .09f; markT.anchor = TextAnchor.LowerCenter; markT.fontStyle = FontStyle.Bold;
         mg.GetComponent<MeshRenderer>().material = Art.Font.material; mg.GetComponent<MeshRenderer>().sortingOrder = 47;
-        progBg = SR("progbg", Art.Circle, new Color(0, 0, 0, .5f), 48, root); progBg.transform.localScale = Vector3.one * .55f; progBg.enabled = false;
-        progFill = SR("progfill", Art.Circle, Art.Green, 49, root); progFill.enabled = false;
+        progBg = SR("progbg", Art.Circle, new Color(0, 0, 0, .45f), 48, root); progBg.transform.localScale = Vector3.one * .55f; progBg.enabled = false;
+        progFill = SR("progfill", Art.Circle, Art.Red, 49, root); progFill.enabled = false;
         tapMark = SR("tap", Art.Ring, new Color(1, 1, 1, 0), 9, root);
-        brawl = SR("brawl", Art.Puff, Color.white, 170, root); brawl.enabled = false;
+        brawl = SR("brawl", Art.Impact, Art.Red, 170, root); brawl.enabled = false;
         for (int i = 0; i < 4; i++) { var limb = SR("limb", i % 2 == 0 ? Art.Neighbour.arm : Art.Player.leg, Color.white, 169, brawl.transform); limb.transform.localPosition = new Vector3(Mathf.Cos(i * 1.57f) * .45f, Mathf.Sin(i * 1.57f) * .4f, 0); limb.transform.localRotation = Quaternion.Euler(0, 0, i * 90 + 45); limb.transform.localScale = Vector3.one * .45f; limb.gameObject.SetActive(false); }
     }
 
@@ -93,21 +93,14 @@ public class World
     void BuildHouse()
     {
         var d = def; float top = floors * FH;
-        // sky + scenery
-        var sky = SR("sky", Art.SkyGradient(season), Color.white, -100, root); sky.transform.position = new Vector3(width / 2, top / 2 + 2); sky.transform.localScale = new Vector3(120, 40f / 32f * 1, 1) ; sky.transform.localScale = new Vector3(width + 120, 40, 1);
-        // sky sprite is 4x128 px at ppu 4 -> 1x32 units; scale to cover
+        var sky = SR("sky", Art.SkyGradient(season), Color.white, -100, root);
+        sky.transform.position = new Vector3(width / 2, top / 2 + 1);
         sky.transform.localScale = new Vector3(width + 160, 1.6f, 1);
-        Color hill = season == 0 ? Paint.Hex("7cc776") : season == 1 ? Paint.Hex("2aa7c9") : Paint.Hex("2a2048");
-        Color ground = season == 0 ? Paint.Hex("5aa45a") : season == 1 ? Paint.Hex("f5d48a") : Paint.Hex("1d1530");
-        for (int i = -4; i < 8; i++) { var h = SR("hill", Art.Circle, hill, -90, root); float hx = i * 7 + 3; h.transform.position = new Vector3(hx, -1.0f); h.transform.localScale = new Vector3(14, 6 + (i % 3) * 1.5f, 1); }
-        if (season == 1) Box("sea", -60, -1, width + 120, 1.4f, Paint.Hex("1f8fb8"), -89);
-        Box("ground", -60, -12, width + 120, 12, ground, -80);
-        var cel = SR("celestial", Art.Circle, season == 0 ? Paint.Hex("fff3b0") : season == 1 ? Paint.Hex("ffd34e") : Paint.Hex("fff6d8"), -95, root);
-        cel.transform.position = new Vector3(width * .8f, top + 3.2f); cel.transform.localScale = Vector3.one * (season == 1 ? 3.2f : 2.2f);
-        var glow = SR("glow", Art.Glow, Paint.A(cel.color, .5f), -96, root); glow.transform.position = cel.transform.position; glow.transform.localScale = Vector3.one * 7;
-        if (season != 2) for (int i = 0; i < 4; i++) { var c = SR("cloud", Art.Puff, Paint.A(Color.white, .85f), -94, root); c.transform.position = new Vector3(-6 + i * (width + 12) / 4f, top + 2.2f + (i % 2) * 1.3f); c.transform.localScale = new Vector3(3.2f, 1.8f, 1); }
-        else for (int i = 0; i < 30; i++) { var s = SR("st", Art.Star, Paint.A(Color.white, .5f + (i % 3) * .15f), -97, root); s.transform.position = new Vector3(-10 + (i * 37 % 61) * (width + 20) / 61f, top + 1 + (i * 13 % 7) * .7f); s.transform.localScale = Vector3.one * .25f; }
-
+        var line = SR("skyline", Art.Skyline(season), Color.white, -90, root);
+        line.transform.position = new Vector3(width / 2, -0.15f);
+        line.transform.localScale = new Vector3((width + 40) / (512f / 48f), 1.35f, 1);
+        if (season == 1) Box("sea", -80, -1.6f, width + 160, 1.7f, Art.Sea, -89);
+        Box("ground", -80, -14, width + 160, 14, season == 1 ? Paint.Hex("0c1012") : season == 2 ? Paint.Hex("100e14") : Art.Ink, -80);
         // rooms
         for (int f = 0; f < floors; f++)
         {
@@ -117,39 +110,46 @@ public class World
                 var parts_ = rooms[r].Split('|');
                 var rs = SR("room", Art.Room(season, parts_[1], "room_" + season + "_" + parts_[1]), Color.white, -50, root);
                 rs.transform.position = new Vector3(r * Art.RoomW, FloorY(f));
-                Label(parts_[0].ToUpper(), new Vector2(r * Art.RoomW + .25f, FloorY(f) + FH - Art.Slab - .15f), .055f, Paint.A(season == 2 ? Color.white : Art.Ink, .45f), -40);
-                if (r > 0) Box("part", r * Art.RoomW - .1f, FloorY(f) + 2.9f, .2f, FH - Art.Slab - 2.9f, Paint.Dk(SlabCol, .1f), -30);
+                Label(parts_[0].ToUpper(), new Vector2(r * Art.RoomW + .25f, FloorY(f) + FH - Art.Slab - .15f), .05f, new Color(1, 1, 1, .28f), -40);
+                if (r > 0) Box("part", r * Art.RoomW - .04f, FloorY(f) + 1.15f, .08f, FH - Art.Slab - 1.15f, Art.GreyDk, -30);
             }
         }
-        // slabs (with stair hole) + outer walls + roof
         for (int f = 1; f <= floors; f++)
         {
             float y = FloorY(f) - Art.Slab;
             if (f == 1 && d.HasUpper && d.stairBottom >= 0) { Box("slab", -.25f, y, d.stairTop - 2.0f + .25f, Art.Slab, SlabCol, -20); Box("slab", d.stairTop + .3f, y, width - d.stairTop - .3f + .25f, Art.Slab, SlabCol, -20); }
             else Box("slab", -.25f, y, width + .5f, Art.Slab, SlabCol, -20);
         }
-        Box("wallL", -.3f, 0, .3f, top, SlabCol, -20); Box("wallR", width, 0, .3f, top, SlabCol, -20);
-        Box("base", -.6f, -.35f, width + 1.2f, .35f, Paint.Dk(SlabCol, .2f), -20);
+        Box("wallL", -.2f, 0, .2f, top, SlabCol, -20); Box("wallR", width, 0, .2f, top, SlabCol, -20);
+        Box("base", -.5f, -.2f, width + 1.0f, .2f, Art.Grey, -20);
         var roof = SR("roof", RoofSprite(), Color.white, -21, root); roof.transform.position = new Vector3(width / 2, top);
         if (d.HasUpper && d.stairBottom >= 0)
         {
             var st = SR("stairs", Icons.Stairs(d.stairTop - d.stairBottom, FH, season), Color.white, -10, root);
             st.transform.position = new Vector3(d.stairBottom - .05f, 0);
         }
+        if (season == 1)
+        {
+            // a couple of grey beach umbrellas as extra scenery
+            for (int i = 0; i < 2; i++)
+            {
+                float ux = 2.2f + i * 11.5f;
+                var pole = Box("umb", ux, 0, .08f, 1.8f, Art.Grey, -15);
+                var cap = SR("umbc", Art.Glow, Art.Grey, -14, root);
+                cap.sprite = Art.White; cap.color = Art.Grey;
+                cap.transform.position = new Vector3(ux + .04f, 1.85f);
+                cap.transform.localScale = new Vector3(1.6f, .18f, 1);
+            }
+        }
     }
-    Color SlabCol => season == 0 ? Paint.Hex("8a4f3a") : season == 1 ? Paint.Hex("f1e3c6") : Paint.Hex("2d2440");
+    Color SlabCol => Art.Grey;
+
 
     Sprite RoofSprite()
     {
         string key = "roof" + season + "_" + width; if (Paint.Has(key)) return Paint.Get(key);
-        float w = width + 2.0f, h = 2.6f; var u = new Art.U(w, h + .8f, 2);
-        Color c = season == 0 ? Paint.Hex("d9534f") : season == 1 ? Paint.Hex("e3c16f") : Paint.Hex("3d3359"), c2 = Paint.Dk(c, .2f);
-        u.Pg(c, 0, 0, w, 0, w - 2.2f, h, 2.2f, h);
-        for (float y = .35f; y < h; y += .45f) { float inset = 2.2f * y / h; u.L(inset, y, w - inset, y, .05f, c2); }
-        if (season == 0) u.R(w - 4.5f, h - .6f, .7f, 1.4f, Paint.Hex("b04a3a"), .05f).R(w - 4.6f, h + .7f, .9f, .2f, Paint.Hex("8a3a2e"), .05f);
-        if (season == 2) { u.Pg(c2, 1.4f, h - .7f, 2.4f, h - .7f, 1.9f, h + .8f).Pg(c2, w - 2.4f, h - .7f, w - 1.4f, h - .7f, w - 1.9f, h + .8f); }
-        if (season == 1) for (float x = 2.6f; x < w - 2.6f; x += .6f) u.L(x, h, x - .1f, h - .35f, .05f, c2);
-        // sign: the show's name on the roof
+        float w = width + 1.6f, h = 1.35f; var u = new Art.U(w, h + .15f, 2);
+        u.Pg(Art.Grey, 0, 0, w, 0, w - 1.4f, h, 1.4f, h);
         return u.Done(key, .5f, 0);
     }
 
@@ -168,13 +168,10 @@ public class World
         p.tr.position = new Vector3(pd.x, FloorY(pd.floor) + p.art.y);
         p.sr = SR("spr", p.art.sprite, Color.white, pd.front ? 20 : 2, p.tr); if (pd.flip) p.sr.flipX = true;
         p.icon = SR("icon", Icons.Get("hand"), Color.white, 40, p.tr); p.icon.transform.localScale = Vector3.one * .8f; p.icon.enabled = false;
-        p.eyes = SR("eyes", EyesSprite(), Color.white, 21, p.tr); p.eyes.enabled = false;
+        p.eyes = SR("eyes", Art.Player.head, Color.white, 21, p.tr); p.eyes.transform.localScale = Vector3.one * .85f; p.eyes.enabled = false;
+        p.glow = SR("glow", Art.Glow, new Color(.88f, .12f, .12f, 0), 1, p.tr); p.glow.enabled = false;
+        p.bait = SR("bait", Art.White, Color.white, 22, p.tr); p.bait.enabled = false;
         props.Add(p);
-    }
-    Sprite EyesSprite()
-    {
-        if (Paint.Has("eyes")) return Paint.Get("eyes");
-        var u = new Art.U(.5f, .25f, 2); u.E(.12f, .12f, .1f, .1f, Color.white).E(.38f, .12f, .1f, .1f, Color.white).C(.15f, .11f, .05f, Art.Ink).C(.41f, .11f, .05f, Art.Ink); return u.Done("eyes", .5f, .12f);
     }
     void AddPet(PetDef d)
     {
@@ -190,14 +187,18 @@ public class World
         var a = new Actor { rig = rig, scaleMul = scale };
         a.root = new GameObject(name).transform; a.root.SetParent(root);
         a.pivot = new GameObject("pivot").transform; a.pivot.SetParent(a.root, false); a.pivot.localScale = Vector3.one * scale;
-        bool big = rig == Art.Neighbour; float hip = big ? .66f : .5f, bodyH = big ? .98f : .7f;
+        float hip = Art.StickHip, bodyH = Art.StickBody;
         Transform T(string n, Sprite s, Vector3 lp, int o, out SpriteRenderer r) { r = SR(n, s, Color.white, order * 10 + o, a.pivot); r.transform.localPosition = lp; return r.transform; }
-        a.legB = T("legB", rig.leg, new Vector3(-.08f, hip, 0), 0, out var lb); lb.color = new Color(.85f, .85f, .85f);
-        a.armB = T("armB", rig.arm, new Vector3(-.12f, hip + bodyH - .12f, 0), 1, out var ab); ab.color = new Color(.85f, .85f, .85f);
-        a.body = T("body", rig.body, new Vector3(0, hip - .06f, 0), 2, out a.bodySr);
-        a.legF = T("legF", rig.leg, new Vector3(.08f, hip, 0), 3, out _);
-        a.head = T("head", rig.head, new Vector3(big ? .05f : .02f, hip + bodyH - .14f, 0), 4, out a.headSr);
-        a.armF = T("armF", rig.arm, new Vector3(.1f, hip + bodyH - .12f, 0), 5, out _);
+        a.legB = T("legB", rig.leg, new Vector3(-.05f, hip, 0), 0, out var lb);
+        a.shinB = T("shinB", rig.shin, new Vector3(0, -Art.StickULeg, 0), 0, out var sb); a.shinB.SetParent(a.legB, false); a.shinB.localPosition = new Vector3(0, -Art.StickULeg, 0);
+        a.armB = T("armB", rig.arm, new Vector3(-.06f, hip + bodyH - .04f, 0), 1, out var ab);
+        a.forearmB = T("foreB", rig.forearm, new Vector3(0, -Art.StickUArm, 0), 1, out var fb); a.forearmB.SetParent(a.armB, false); a.forearmB.localPosition = new Vector3(0, -Art.StickUArm, 0);
+        a.body = T("body", rig.body, new Vector3(0, hip, 0), 2, out a.bodySr);
+        a.legF = T("legF", rig.leg, new Vector3(.05f, hip, 0), 3, out _);
+        a.shinF = T("shinF", rig.shin, new Vector3(0, -Art.StickULeg, 0), 3, out _); a.shinF.SetParent(a.legF, false); a.shinF.localPosition = new Vector3(0, -Art.StickULeg, 0);
+        a.head = T("head", rig.head, new Vector3(0, hip + bodyH, 0), 4, out a.headSr);
+        a.armF = T("armF", rig.arm, new Vector3(.06f, hip + bodyH - .04f, 0), 5, out _);
+        a.forearmF = T("foreF", rig.forearm, new Vector3(0, -Art.StickUArm, 0), 5, out _); a.forearmF.SetParent(a.armF, false); a.forearmF.localPosition = new Vector3(0, -Art.StickUArm, 0);
         return a;
     }
 
@@ -415,7 +416,7 @@ public class World
             {
                 if (sees) { if (sus <= 0) Sfx.Play("huh", .7f); sus += dt / .45f; lastSeen = pl.pos; }
                 else sus = Mathf.Max(0, sus - dt * 1.2f);
-                if (sus >= 1) { ns = NS.Chase; sus = 1; nb.pose = Pose.Stand; nb.pivot.localRotation = Quaternion.identity; Sfx.Play("spot"); slowmo?.Invoke(.35f); shake?.Invoke(.25f); popup?.Invoke(nb.pos + new Vector2(0, 2.8f), "HEY!", Art.Red); CancelSetup(); }
+                if (sus >= 1) { ns = NS.Chase; sus = 1; nb.pose = Pose.Stand; nb.pivot.localRotation = Quaternion.identity; Sfx.Play("spot"); slowmo?.Invoke(.35f); shake?.Invoke(.25f); popup?.Invoke(nb.pos + new Vector2(0, 2.8f), "HEY!", Color.white); CancelSetup(); }
             }
             else
             {
@@ -486,12 +487,12 @@ public class World
         {
             float roomEdge = nb.face > 0 ? (RoomOf(nb.pos) + 1) * Art.RoomW : RoomOf(nb.pos) * Art.RoomW; float len = Mathf.Max(.3f, Mathf.Abs(roomEdge - nb.pos.x));
             cone.transform.position = nb.pos + new Vector2(nb.face * .25f, 1.75f); cone.transform.localScale = new Vector3(nb.face * len / (256f / 48f), 1.1f, 1);
-            cone.color = Color.Lerp(new Color(1, .95f, .5f, .13f), new Color(1, .25f, .2f, .3f), ns == NS.Chase ? 1 : sus);
+            cone.color = Color.Lerp(new Color(.88f, .12f, .12f, .18f), new Color(.88f, .12f, .12f, .55f), ns == NS.Chase ? 1 : sus);
         }
         string m = ns == NS.Chase ? "!" : sus > 0.05f ? "?" : ns == NS.Search ? "?" : ns == NS.Act && curAct.pose == Pose.Lie && curAct.blind ? "z" : "";
-        markT.text = m; markT.color = m == "!" ? Art.Red : m == "z" ? Color.white : Art.Yellow;
+        markT.text = m; markT.color = m == "!" ? Art.Red : Color.white;
         markT.transform.position = nb.pos + new Vector2(0, 2.45f + Mathf.Sin(Time.time * 6) * .05f + (nb.pose == Pose.Lie ? -.8f : 0));
-        markT.characterSize = m == "!" ? .12f : .09f + sus * .03f;
+        markT.characterSize = m == "!" ? .16f : .09f + sus * .03f;
         bool showBubble = ns == NS.Walk && !demo;
         bubble.enabled = bubbleIcon.enabled = showBubble;
         if (showBubble)
@@ -531,33 +532,51 @@ public class World
         pranked?.Invoke(k.d, combo);
         popup?.Invoke(pos + new Vector2(0, 3.1f), k.d.name.ToUpper() + "!", Art.Yellow);
         if (combo) popup?.Invoke(pos + new Vector2(0, 3.8f), "COMBO x" + combos + "  +" + Levels.ComboBonus, Art.Pink);
-        Color c = FxCol(k.d.fx);
-        Burst(pos + new Vector2(0, 1.2f), 16, c, 4f, .8f, k.d.fx == Fx.Soak || k.d.fx == Fx.Freeze ? Art.Drop : k.d.fx == Fx.Gas || k.d.fx == Fx.Boom || k.d.fx == Fx.Burn ? Art.Puff : Art.Star, .35f);
+        Burst(pos + new Vector2(0, 1.2f), 10, Art.Red, 4f, .7f, Art.Impact, .55f, 0);
+        Burst(pos + new Vector2(0, 1.4f), 6, Art.Red, 3f, .5f, Art.Bang, .22f, 0);
     }
-    static Color FxCol(Fx f) => f switch { Fx.Soak => Paint.Hex("4d96ff"), Fx.Freeze => Paint.Hex("bfefff"), Fx.Burn => Paint.Hex("555566"), Fx.Boom => Paint.Hex("ff9f43"), Fx.Zap => Paint.Hex("ffe74e"), Fx.Sneeze => Color.white, Fx.Sticky => Paint.Hex("7cff6b"), Fx.Gas => Paint.Hex("9be564"), Fx.Itch => Paint.Hex("ff7eb6"), Fx.Scare => Color.white, _ => Paint.Hex("ffd34e") };
+    static Color FxCol(Fx f) => Art.Red;
 
     void RageFx(float dt)
     {
-        var fx = curPrank.d.fx; float t = rageTotal - nT; var pv = nb.pivot; float k = Mathf.Clamp01(t / .25f);
+        var fx = curPrank.d.fx; float t = rageTotal - nT; var pv = nb.pivot; float k = Mathf.Clamp01(t / .12f);
         pv.localRotation = Quaternion.identity; pv.localPosition = Vector3.zero; nbTint = Color.white;
+        // deadpan slapstick: snap to a stiff pose, hold it, with red impact ticks
         switch (fx)
         {
             case Fx.Slip: case Fx.Fall:
-                pv.localRotation = Quaternion.Euler(0, 0, (fx == Fx.Slip ? 82 : -80) * nb.face * k * (nT < .4f ? nT / .4f : 1)); pv.localPosition = new Vector3(0, fx == Fx.Slip ? Mathf.Abs(Mathf.Sin(t * 9)) * .3f * (1 - k * .5f) : -.15f * k, 0);
-                if (UnityEngine.Random.value < dt * 10) Burst(nb.pos + new Vector2(0, .8f), 1, Art.Yellow, 1.5f, .6f, Art.Star, .25f, 0); break;
-            case Fx.Soak: nbTint = Color.Lerp(Color.white, Paint.Hex("8fb8ff"), k); if (UnityEngine.Random.value < dt * 25) Burst(nb.pos + new Vector2(UnityEngine.Random.Range(-.6f, .6f), 2.6f), 1, Paint.Hex("4d96ff"), .5f, .6f, Art.Drop, .18f, -8); break;
-            case Fx.Freeze: nbTint = Color.Lerp(Color.white, Paint.Hex("bfefff"), k); pv.localPosition = new Vector3(Mathf.Sin(t * 70) * .04f, 0, 0); if (UnityEngine.Random.value < dt * 10) Burst(nb.pos + new Vector2(0, 1.5f), 1, Color.white, 1.5f, .8f, Art.Star, .2f, 0); break;
-            case Fx.Burn: case Fx.Boom: nbTint = Color.Lerp(Color.white, Paint.Hex("4a4a55"), k); if (UnityEngine.Random.value < dt * 12) Burst(nb.pos + new Vector2(0, 2.2f), 1, Paint.Hex("777788"), 1.2f, 1.2f, Art.Puff, .45f, -1.5f); if (fx == Fx.Boom) pv.localPosition = new Vector3(0, Mathf.Max(0, Mathf.Sin(Mathf.Min(t, .5f) * 6.28f)) * .6f, 0); break;
-            case Fx.Zap: nbTint = ((int)(t * 14) % 2 == 0) ? Paint.Hex("fff36b") : Paint.Hex("3a3a4a"); pv.localPosition = new Vector3(Mathf.Sin(t * 90) * .05f, 0, 0); if (t > 1.2f) nbTint = Paint.Hex("666677"); if (UnityEngine.Random.value < dt * 15) Burst(nb.pos + new Vector2(0, 1.4f), 1, Paint.Hex("ffe74e"), 3f, .3f, Art.Star, .2f, 0); break;
-            case Fx.Sneeze: { float s = (t * 1.6f) % 1; pv.localRotation = Quaternion.Euler(0, 0, s < .7f ? 10 * nb.face * s : -18 * nb.face); if (s > .7f && UnityEngine.Random.value < dt * 30) Burst(nb.pos + new Vector2(nb.face * .9f, 1.9f), 1, Color.white, 2.5f, .5f, Art.Puff, .3f, 0); } break;
-            case Fx.Sticky: pv.localScale = new Vector3(1, 1 + Mathf.Sin(t * 10) * .12f, 1) * nb.scaleMul; nbTint = Color.Lerp(Color.white, Paint.Hex("b8ff9e"), k * .6f); break;
-            case Fx.Scare: pv.localPosition = new Vector3(0, Mathf.Max(0, Mathf.Sin(Mathf.Min(t, .6f) / .6f * Mathf.PI)) * 1.4f, 0); if (t > .6f) pv.localPosition = new Vector3(Mathf.Sin(t * 50) * .05f, 0, 0); break;
-            case Fx.Itch: pv.localPosition = new Vector3(Mathf.Sin(t * 60) * .07f, Mathf.Abs(Mathf.Sin(t * 30)) * .05f, 0); nbTint = Color.Lerp(Color.white, Paint.Hex("ffb3c8"), .5f); break;
-            case Fx.Gas: if (UnityEngine.Random.value < dt * 14) Burst(nb.pos + new Vector2(UnityEngine.Random.Range(-.7f, .7f), .8f), 1, Paint.Hex("9be564"), 1f, 1f, Art.Puff, .5f, -1); pv.localPosition = new Vector3(Mathf.Sin(t * 20) * .04f, 0, 0); break;
-            default: pv.localPosition = new Vector3(0, Mathf.Abs(Mathf.Sin(t * 12)) * .15f, 0); nbTint = Color.Lerp(Color.white, Paint.Hex("ff8a7a"), .6f); break;
+                pv.localRotation = Quaternion.Euler(0, 0, (fx == Fx.Slip ? 95 : -85) * nb.face * k);
+                pv.localPosition = new Vector3(nb.face * .15f * k, fx == Fx.Slip ? .15f * k : -.1f * k, 0);
+                if (UnityEngine.Random.value < dt * 8) Burst(nb.pos + new Vector2(0, .9f), 1, Art.Red, 1.6f, .4f, Art.Bang, .2f, 0); break;
+            case Fx.Soak: case Fx.Freeze:
+                pv.localRotation = Quaternion.Euler(0, 0, 12 * nb.face * k);
+                if (UnityEngine.Random.value < dt * 14) Burst(nb.pos + new Vector2(UnityEngine.Random.Range(-.5f, .5f), 2.3f), 1, Art.Red, .4f, .5f, Art.Drop, .16f, -7); break;
+            case Fx.Burn: case Fx.Boom:
+                pv.localPosition = new Vector3(0, (fx == Fx.Boom ? 1.1f : .25f) * Mathf.Clamp01(1 - t * 1.6f) * k, 0);
+                pv.localRotation = Quaternion.Euler(0, 0, (t < .4f ? 20 : -8) * nb.face);
+                if (UnityEngine.Random.value < dt * 10) Burst(nb.pos + new Vector2(0, 1.6f), 1, Art.Red, 1.4f, .45f, Art.Impact, .3f, 0); break;
+            case Fx.Zap:
+                pv.localPosition = new Vector3(((int)(t * 16) % 2 == 0 ? .06f : -.06f) * k, 0, 0);
+                if (UnityEngine.Random.value < dt * 12) Burst(nb.pos + new Vector2(0, 1.4f), 1, Art.Red, 2.5f, .3f, Art.Bang, .18f, 0); break;
+            case Fx.Sneeze:
+                pv.localRotation = Quaternion.Euler(0, 0, ((t * 1.6f) % 1 < .7f ? 8 : -22) * nb.face);
+                if (UnityEngine.Random.value < dt * 10) Burst(nb.pos + new Vector2(nb.face * .9f, 1.9f), 1, Color.white, 2f, .4f, Art.Puff, .25f, 0); break;
+            case Fx.Sticky:
+                pv.localScale = new Vector3(1, 1 + .08f * k, 1) * nb.scaleMul; break;
+            case Fx.Scare:
+                pv.localPosition = new Vector3(0, 1.5f * Mathf.Clamp01(1 - t * 1.8f) * k, 0);
+                pv.localRotation = Quaternion.Euler(0, 0, 18 * nb.face * k); break;
+            case Fx.Itch:
+                pv.localPosition = new Vector3(((int)(t * 10) % 2 == 0 ? .07f : -.07f), 0, 0); break;
+            case Fx.Gas:
+                if (UnityEngine.Random.value < dt * 10) Burst(nb.pos + new Vector2(UnityEngine.Random.Range(-.5f, .5f), .7f), 1, new Color(1, 1, 1, .5f), .8f, .8f, Art.Puff, .35f, -1);
+                pv.localRotation = Quaternion.Euler(0, 0, 8 * nb.face); break;
+            default:
+                pv.localPosition = new Vector3(0, .12f * k, 0);
+                pv.localRotation = Quaternion.Euler(0, 0, -14 * nb.face * k); break;
         }
         if (fx != Fx.Sticky) pv.localScale = Vector3.one * nb.scaleMul;
-        if (UnityEngine.Random.value < dt * 6) Burst(nb.pos + new Vector2(nb.face * -.2f, 2.3f), 1, Color.white, 1f, .7f, Art.Puff, .25f, -2f);
+        if (t < .35f && UnityEngine.Random.value < dt * 18) Burst(nb.pos + new Vector2(0, 1.3f), 1, Art.Red, 2f, .35f, Art.Impact, .4f, 0);
     }
 
     static Vector2 Random2(float r) => new Vector2(UnityEngine.Random.Range(-r, r), UnityEngine.Random.Range(-r, r));
@@ -608,12 +627,36 @@ public class World
         foreach (var p in props)
         {
             p.lureCd -= dt;
-            if (p.wobble > 0) { p.wobble -= dt; float w = Mathf.Sin(p.wobble * 30) * p.wobble * .12f; p.sr.transform.localScale = new Vector3(1 + w, 1 - w, 1); } else p.sr.transform.localScale = Vector3.one;
-            if (p.eyes.enabled) p.eyes.transform.localPosition = new Vector3(Mathf.Sin(t * 1.3f) * .1f, p.art.h * .62f, 0);
+            if (p.wobble > 0) { p.wobble -= dt; float w = Mathf.Sin(p.wobble * 24) * p.wobble * .08f; p.sr.transform.localScale = new Vector3(1 + w, 1 - w, 1); } else p.sr.transform.localScale = Vector3.one;
+            if (p.eyes.enabled) p.eyes.transform.localPosition = new Vector3(0, p.art.h * .62f, 0);
+            bool armed = p.prank != null && p.prank.armed;
+            bool hideGlow = p.d.hide && (ns == NS.Chase || (hidden && hideProp == p));
+            if (p.glow != null)
+            {
+                p.glow.enabled = armed || hideGlow;
+                if (p.glow.enabled)
+                {
+                    float pulse = .45f + Mathf.Sin(t * 6) * .15f;
+                    p.glow.color = new Color(.88f, .12f, .12f, hideGlow ? pulse : .55f);
+                    p.glow.transform.localPosition = new Vector3(0, p.art.h * .45f, 0);
+                    p.glow.transform.localScale = Vector3.one * (Mathf.Max(p.art.w, p.art.h) * 1.6f * (hideGlow ? 1 : 1.1f));
+                }
+            }
+            if (p.bait != null)
+            {
+                bool showBait = armed && p.prank.d.item != null;
+                p.bait.enabled = showBait;
+                if (showBait)
+                {
+                    p.bait.sprite = Art.Item(p.prank.d.item);
+                    p.bait.transform.localPosition = new Vector3(0, p.d.kind == "rug" ? .12f : p.art.h * .45f, 0);
+                    p.bait.transform.localScale = Vector3.one * .55f;
+                }
+            }
             string ic = null; Color col = Color.white;
             if (demo) ic = null;
             else if (p.d.exit) ic = pranksDone >= def.min ? "exit" : "exitno";
-            else if (p.prank != null && p.prank.armed) ic = "armed";
+            else if (armed) ic = "armed";
             else if (p.prank != null && !p.prank.done) { ic = p.prank.d.item == null || inventory.Contains(p.prank.d.item) ? "wrench" : "need"; }
             else if (p.d.gives != null && !p.taken) ic = "give";
             else if (p.d.lure) ic = "lure";
@@ -623,11 +666,11 @@ public class World
             if (ic == "need") { p.icon.sprite = Art.Item(p.prank.d.item); col = new Color(1, 1, 1, .45f); }
             else if (ic == "give") p.icon.sprite = Art.Item(p.d.gives);
             else p.icon.sprite = Icons.Get(ic);
-            float sc = ic == "need" || ic == "give" ? .45f : .7f; if (ic == "wrench" || ic == "exit") sc *= 1 + Mathf.Sin(t * 6) * .08f;
-            if (ic == "hide" || ic == "lure" || ic == "exitno") col.a = .7f;
+            float sc = ic == "need" || ic == "give" ? .4f : .65f;
+            if (ic == "hide" || ic == "exitno") col.a = .7f;
             p.icon.color = col; p.icon.transform.localScale = Vector3.one * sc;
             float top = p.d.kind == "stairspot" ? 2.6f : p.art.h + .35f; if (p.d.kind == "rug") top = .9f;
-            p.icon.transform.localPosition = new Vector3(0, top + Mathf.Sin(t * 3 + p.d.x) * .06f, 0);
+            p.icon.transform.localPosition = new Vector3(0, top, 0);
         }
     }
 
@@ -635,48 +678,73 @@ public class World
     void Animate(Actor a, float dt)
     {
         if (a == null) return;
-        bool big = a == nb; float sp = a.moving ? (a == pl && sneak ? 8 : 11) : 0;
+        float sp = a.moving ? (a == pl && sneak ? 7 : 10) : 0;
         a.phase += dt * (a.moving ? sp : 0);
         a.root.position = new Vector3(a.pos.x, a.pos.y, 0);
-        var s = a.pivot.localScale; float sx = Mathf.Abs(s.x) * a.face; a.pivot.localScale = new Vector3(sx, s.y, 1);
-        float sw = a.moving ? Mathf.Sin(a.phase) : 0, bob = a.moving ? Mathf.Abs(Mathf.Cos(a.phase)) * .06f : Mathf.Sin(Time.time * 2.2f) * .012f;
-        float legA = 0, legB = 0, armA = 0, armB = 0, bodyY = 0, headRot = 0, bodyRot = 0; float hip = big ? .66f : .5f;
+        var s0 = a.pivot.localScale; float sx = Mathf.Abs(s0.x) * a.face; a.pivot.localScale = new Vector3(sx, s0.y, 1);
+        float sw = a.moving ? Mathf.Sin(a.phase) : 0, cw = a.moving ? Mathf.Cos(a.phase) : 0;
+        float legA = 0, legB = 0, armA = 0, armB = 0, shinA = 8, shinB = 8, foreA = 12, foreB = 12, bodyY = 0, headRot = 0, bodyRot = 0;
+        float hip = Art.StickHip, bodyH = Art.StickBody;
         switch (a.pose)
         {
             case Pose.Stand:
-                legA = sw * 32; legB = -sw * 32; armA = -sw * 30; armB = sw * 30; bodyY = bob;
-                if (a == pl && sneak) { bodyY -= .12f; armA = 60 + sw * 10; armB = 50 - sw * 10; headRot = -6; }
+                legA = sw * 28; legB = -sw * 28;
+                shinA = 8 + Mathf.Max(0, -cw) * 42; shinB = 8 + Mathf.Max(0, cw) * 42;
+                armA = -sw * 24; armB = sw * 24;
+                foreA = 10 + Mathf.Max(0, sw) * 18; foreB = 10 + Mathf.Max(0, -sw) * 18;
+                if (a == pl && sneak) { bodyY = -.16f; armA = 55; armB = 50; foreA = 40; foreB = 40; shinA += 20; shinB += 20; }
                 break;
-            case Pose.Sit: legA = 80; legB = 75; armA = 25; armB = 20; bodyY = -.32f; break;
-            case Pose.Use: { float u = Mathf.Sin(Time.time * 9); armA = 75 + u * 15; armB = 60 - u * 12; bodyY = bob; } break;
-            case Pose.Look: legA = 0; legB = 0; armA = 10; armB = -10; headRot = Mathf.Sin(Time.time * 4) * 10; break;
-            case Pose.Bath: legA = 80; legB = 80; armA = 120; armB = 110; bodyY = -.55f; break;
-            case Pose.Lie: legA = 0; legB = 0; armA = 0; armB = 0; break;
+            case Pose.Sit:
+                legA = 88; legB = 84; shinA = 85; shinB = 85; armA = 20; armB = 16; foreA = 30; foreB = 28; bodyY = -.18f; break;
+            case Pose.Use:
+                armA = 70; armB = 50; foreA = 40; foreB = 25; bodyY = 0; headRot = 8; break;
+            case Pose.Look:
+                armA = 8; armB = -8; headRot = ((int)(Time.time * 3) % 2 == 0 ? 10 : -10); break; // snapped look
+            case Pose.Bath:
+                legA = 70; legB = 70; shinA = 40; shinB = 40; armA = 100; armB = 95; foreA = 20; foreB = 20; bodyY = -.35f; break;
+            case Pose.Lie:
+                legA = 0; legB = 0; armA = 0; armB = 0; shinA = 8; shinB = 8; break;
         }
-        if (a == nb && ns == NS.Chase) { armA = 120 + sw * 20; armB = 110 - sw * 20; }
+        if (a == nb && ns == NS.Chase) { armA = 55 + sw * 15; armB = 50 - sw * 15; foreA = 55; foreB = 55; bodyRot = -12; }
+        if (a == nb && ns == NS.Rage)
+        {
+            // stiff flailing held by RageFx pivot; lock limbs in a fallen / startled pose
+            var fx = curPrank != null ? curPrank.d.fx : Fx.Rage;
+            if (fx == Fx.Slip || fx == Fx.Fall) { armA = -40; armB = 50; foreA = 20; foreB = 20; legA = 20; legB = -30; shinA = 10; shinB = 10; }
+            else { armA = 80; armB = 70; foreA = 30; foreB = 20; }
+        }
         a.legF.localRotation = Quaternion.Euler(0, 0, legA); a.legB.localRotation = Quaternion.Euler(0, 0, legB);
         a.armF.localRotation = Quaternion.Euler(0, 0, armA); a.armB.localRotation = Quaternion.Euler(0, 0, armB);
-        float bodyH = big ? .98f : .7f;
-        a.body.localPosition = new Vector3(0, hip - .06f + bodyY, 0); a.head.localPosition = new Vector3(big ? .05f : .02f, hip + bodyH - .14f + bodyY, 0);
-        a.armF.localPosition = new Vector3(.1f, hip + bodyH - .12f + bodyY, 0); a.armB.localPosition = new Vector3(-.12f, hip + bodyH - .12f + bodyY, 0);
-        a.legF.localPosition = new Vector3(.08f, hip + bodyY * .3f, 0); a.legB.localPosition = new Vector3(-.08f, hip + bodyY * .3f, 0);
+        if (a.shinF) a.shinF.localRotation = Quaternion.Euler(0, 0, shinA);
+        if (a.shinB) a.shinB.localRotation = Quaternion.Euler(0, 0, shinB);
+        if (a.forearmF) a.forearmF.localRotation = Quaternion.Euler(0, 0, foreA);
+        if (a.forearmB) a.forearmB.localRotation = Quaternion.Euler(0, 0, foreB);
+        a.body.localPosition = new Vector3(0, hip + bodyY, 0);
+        a.head.localPosition = new Vector3(0, hip + bodyH + bodyY, 0);
+        a.armF.localPosition = new Vector3(.06f, hip + bodyH - .04f + bodyY, 0);
+        a.armB.localPosition = new Vector3(-.06f, hip + bodyH - .04f + bodyY, 0);
+        a.legF.localPosition = new Vector3(.05f, hip + bodyY * .2f, 0);
+        a.legB.localPosition = new Vector3(-.05f, hip + bodyY * .2f, 0);
         a.head.localRotation = Quaternion.Euler(0, 0, headRot);
-        if (a.pose == Pose.Lie && !(a == nb && ns == NS.Rage)) { a.pivot.localRotation = Quaternion.Euler(0, 0, 90 * a.face); a.pivot.localPosition = new Vector3(a.face * 1.0f * a.scaleMul, .62f, 0); }
+        if (a.pose == Pose.Lie && !(a == nb && ns == NS.Rage)) { a.pivot.localRotation = Quaternion.Euler(0, 0, 90 * a.face); a.pivot.localPosition = new Vector3(a.face * 1.05f * a.scaleMul, .55f, 0); }
         else if (!(a == nb && ns == NS.Rage)) { a.pivot.localRotation = Quaternion.Euler(0, 0, bodyRot); a.pivot.localPosition = Vector3.zero; }
         if (a == nb)
         {
-            bool angry = ns == NS.Rage || ns == NS.Chase || ns == NS.Caught || anger > .3f;
-            a.headSr.sprite = angry ? a.rig.headAngry : a.rig.head;
-            var tint = nbTint; foreach (var r in a.pivot.GetComponentsInChildren<SpriteRenderer>()) r.color = r.name.EndsWith("B") ? tint * new Color(.85f, .85f, .85f) : tint;
-            // sorting: behind front props in the bath / in bed
+            a.headSr.sprite = a.rig.head; // faceless always
+            var tint = Color.white;
+            foreach (var r in a.pivot.GetComponentsInChildren<SpriteRenderer>()) r.color = tint;
             int baseOrder = (a.pose == Pose.Bath) ? 15 : 110;
             SetOrder(a, baseOrder);
         }
     }
     void SetOrder(Actor a, int b)
     {
-        a.legB.GetComponent<SpriteRenderer>().sortingOrder = b; a.armB.GetComponent<SpriteRenderer>().sortingOrder = b + 1; a.bodySr.sortingOrder = b + 2;
-        a.legF.GetComponent<SpriteRenderer>().sortingOrder = b + 3; a.headSr.sortingOrder = b + 4; a.armF.GetComponent<SpriteRenderer>().sortingOrder = b + 5;
+        void SO(Transform t, int o) { if (t != null) { var r = t.GetComponent<SpriteRenderer>(); if (r) r.sortingOrder = o; } }
+        SO(a.legB, b); SO(a.shinB, b); SO(a.armB, b); SO(a.forearmB, b);
+        a.bodySr.sortingOrder = b + 2;
+        SO(a.legF, b + 3); SO(a.shinF, b + 3);
+        a.headSr.sortingOrder = b + 4;
+        SO(a.armF, b + 5); SO(a.forearmF, b + 5);
     }
 
     // --------------------------------------------------- particles

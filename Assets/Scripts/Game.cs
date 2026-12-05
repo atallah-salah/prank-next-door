@@ -119,9 +119,9 @@ public class Game : MonoBehaviour
     void BeginPlay() { Clear(); st = St.Play; hudRoot.SetActive(true); shownRating = 0; Toast(curIdx == 0 ? "Tap the floor to walk. Tap furniture to use it. Icons show what you can do." : "ACTION! We're live.", 4); Sfx.Play("door"); }
     void Pause() { if (st != St.Play) return; st = St.Pause; pauseRoot.SetActive(true); Time.timeScale = 0; }
     void Resume() { pauseRoot.SetActive(false); st = St.Play; Time.timeScale = 1; }
-    void ToggleSneak() { if (W == null) return; W.sneak = !W.sneak; sneakImg.color = W.sneak ? Art.Purple : new Color(.25f, .2f, .3f, .85f); sneakT.text = W.sneak ? "SNEAKING" : "SNEAK"; }
+    void ToggleSneak() { if (W == null) return; W.sneak = !W.sneak; sneakImg.color = W.sneak ? Art.Red : new Color(.28f, .28f, .3f, .92f); sneakT.color = W.sneak ? Color.white : Color.white; sneakT.text = W.sneak ? "SNEAKING" : "SNEAK"; }
 
-    void OnPrank(PrankDef k, bool combo) { flashA = .25f; }
+    void OnPrank(PrankDef k, bool combo) { flashA = .18f; }
     void OnFinished(string r)
     {
         resWin = r == "win"; float delay = r == "caught" ? .2f : .9f;
@@ -172,9 +172,9 @@ public class Game : MonoBehaviour
         // result animation
         if (st == St.Result) AnimateResult(dt);
         fadeA = Mathf.Max(0, fadeA - dt * 2.5f); fade.color = new Color(0, 0, 0, fadeA); fade.raycastTarget = fadeA > .5f;
-        flashA = Mathf.Max(0, flashA - dt * 2); flash.color = new Color(1, 1, 1, flashA);
+        flashA = Mathf.Max(0, flashA - dt * 2); flash.color = new Color(.88f, .12f, .12f, flashA * .7f);
         bool portrait = Screen.height > Screen.width * 1.05f; rotateRoot.SetActive(portrait);
-        if (toastRT != null) { float a = Mathf.Clamp01((toastT0 - Time.unscaledTime) * 2); toastBg.color = new Color(0.12f, .08f, .16f, .85f * a); toastT.color = new Color(1, 1, 1, a); }
+        if (toastRT != null) { float a = Mathf.Clamp01((toastT0 - Time.unscaledTime) * 2); toastBg.color = new Color(.1f, .1f, .12f, .9f * a); toastT.color = new Color(1, 1, 1, a); }
     }
 
     void HandleInput()
@@ -221,8 +221,8 @@ public class Game : MonoBehaviour
         int rating = cur.MaxScore > 0 ? Mathf.RoundToInt(W.score * 100f / cur.MaxScore) : 0;
         shownRating = Mathf.MoveTowards(shownRating, rating, dt * 60); ratingT.text = Mathf.RoundToInt(shownRating) + "%"; ratingFill.fillAmount = shownRating / 100f;
         pranksT.text = "PRANKS  " + W.pranksDone + "/" + cur.pranks.Count + (W.pranksDone < cur.min ? "   (need " + cur.min + ")" : "   EXIT OPEN!");
-        pranksT.color = W.pranksDone >= cur.min ? Art.Green : Color.white;
-        angerFill.fillAmount = W.anger; angerFill.color = Color.Lerp(Art.Orange, Art.Red, W.anger);
+        pranksT.color = W.pranksDone >= cur.min ? Art.Red : Color.white;
+        angerFill.fillAmount = W.anger; angerFill.color = Art.Red;
         angerFace.localRotation = Quaternion.Euler(0, 0, W.anger > .3f ? Mathf.Sin(Time.time * 30) * 6 * W.anger : 0);
         var na = W.NextAct; var np = W.PropOf(na.prop);
         nextIcon.sprite = np.art.sprite; nextIcon.preserveAspect = true;
@@ -296,30 +296,33 @@ public class Game : MonoBehaviour
         var cg = new GameObject("Canvas"); var canvas = cg.AddComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 10;
         scaler = cg.AddComponent<CanvasScaler>(); scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; scaler.referenceResolution = new Vector2(1280, 720); scaler.matchWidthOrHeight = 1;
         cg.AddComponent<GraphicRaycaster>(); canvasRT = (RectTransform)cg.transform;
-        var C = canvasRT; Color dark = new Color(.12f, .08f, .16f, .88f);
+        var C = canvasRT;
+        Color dark = new Color(.1f, .1f, .12f, .94f);
+        Color chip = new Color(.1f, .1f, .12f, .7f);
+        Color greyBtn = new Color(.35f, .35f, .38f, 1);
+        Color whiteBtn = Color.white;
 
         // ---------------- MENU
         menuRoot = UI.Full(C, "menu").gameObject;
-        var vg = UI.Img(menuRoot.transform, "shade", Art.White, new Color(0.08f, .04f, .12f, .45f), Vector2.zero, Vector2.one, new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
-        var tv = UI.Panel(menuRoot.transform, "tvframe", new Color(.16f, .1f, .2f, .92f), new Vector2(.5f, .5f), new Vector2(0, 70), new Vector2(720, 330), 40);
-        UI.Img(tv.transform, "tvinner", Art.Panel(30), new Color(1, 1, 1, .06f), new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(680, 290), true);
-        var onair = UI.Panel(tv.transform, "onair", Art.OnAir, new Vector2(.5f, 1), new Vector2(0, -36), new Vector2(170, 44), 20);
-        UI.Txt(onair.transform, "ON AIR", 24, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(12, 0), Vector2.zero, FontStyle.Bold);
-        UI.Img(onair.transform, "dot", Art.Circle, Color.white, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(.5f, .5f), new Vector2(30, 0), new Vector2(16, 16));
-        UI.Shadowed(UI.Txt(tv.transform, "PRANK", 92, Art.Yellow, TextAnchor.MiddleCenter, new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, 42), new Vector2(700, 110), FontStyle.Bold), 5);
-        UI.Shadowed(UI.Txt(tv.transform, "NEXT DOOR", 64, Art.Orange, TextAnchor.MiddleCenter, new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, -36), new Vector2(700, 80), FontStyle.Bold), 4);
-        UI.Txt(tv.transform, "Sneak in. Set the pranks. Don't get caught. The whole country is watching.", 22, new Color(1, 1, 1, .85f), TextAnchor.MiddleCenter, new Vector2(.5f, 0), new Vector2(.5f, 0), new Vector2(0, 40), new Vector2(660, 40));
-        UI.Btn(menuRoot.transform, "PLAY", Art.Green, new Vector2(.5f, .5f), new Vector2(0, -170), new Vector2(300, 92), ShowSeasons, 44);
-        menuStars = UI.Shadowed(UI.Txt(menuRoot.transform, "", 28, Art.Yellow, TextAnchor.MiddleCenter, new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, -248), new Vector2(400, 40), FontStyle.Bold));
+        UI.Img(menuRoot.transform, "shade", Art.White, new Color(.055f, .055f, .06f, 1f), Vector2.zero, Vector2.one, new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
+        // Txt always uses a centre pivot: "PRANK NEXT D" is ~399px at size 58, left-aligned with the buttons (x=130).
+        UI.Txt(menuRoot.transform, "PRANK NEXT D", 58, Color.white, TextAnchor.MiddleLeft, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(330, 150), new Vector2(400, 80), FontStyle.Bold);
+        UI.Img(menuRoot.transform, "ban", Art.LogoBanana(), Color.white, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(.5f, .5f), new Vector2(547, 154), new Vector2(46, 84));
+        UI.Txt(menuRoot.transform, "OR", 58, Color.white, TextAnchor.MiddleLeft, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(632, 150), new Vector2(120, 80), FontStyle.Bold);
+        UI.Txt(menuRoot.transform, "Sneak in. Set the pranks. Don't get caught.", 20, new Color(1, 1, 1, .55f), TextAnchor.MiddleLeft, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(390, 96), new Vector2(520, 30));
+        UI.Btn(menuRoot.transform, "PLAY", whiteBtn, new Vector2(0, .5f), new Vector2(260, 20), new Vector2(260, 64), ShowSeasons, 32);
+        UI.Btn(menuRoot.transform, "SEASONS", greyBtn, new Vector2(0, .5f), new Vector2(260, -56), new Vector2(260, 64), ShowSeasons, 28);
         Button snd = null, mus = null;
-        snd = UI.Btn(menuRoot.transform, Sfx.SoundOn ? "SOUND ON" : "SOUND OFF", new Color(.3f, .25f, .4f), new Vector2(0, 0), new Vector2(120, 50), new Vector2(200, 64), () => { Sfx.SoundOn = !Sfx.SoundOn; PlayerPrefs.SetInt("pnd_snd", Sfx.SoundOn ? 1 : 0); UI.Label(snd).text = Sfx.SoundOn ? "SOUND ON" : "SOUND OFF"; }, 22);
-        mus = UI.Btn(menuRoot.transform, Sfx.MusicOn ? "MUSIC ON" : "MUSIC OFF", new Color(.3f, .25f, .4f), new Vector2(0, 0), new Vector2(334, 50), new Vector2(200, 64), () => { Sfx.MusicOn = !Sfx.MusicOn; PlayerPrefs.SetInt("pnd_mus", Sfx.MusicOn ? 1 : 0); Sfx.ApplyMusic(); UI.Label(mus).text = Sfx.MusicOn ? "MUSIC ON" : "MUSIC OFF"; }, 22);
-        UI.Txt(menuRoot.transform, "Tap floor = walk  \u00b7  tap furniture = use  \u00b7  SNEAK past pets", 20, new Color(1, 1, 1, .7f), TextAnchor.MiddleRight, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-330, 50), new Vector2(620, 30));
+        snd = UI.Btn(menuRoot.transform, Sfx.SoundOn ? "SOUND ON" : "SOUND OFF", greyBtn, new Vector2(0, .5f), new Vector2(260, -132), new Vector2(260, 56), () => { Sfx.SoundOn = !Sfx.SoundOn; PlayerPrefs.SetInt("pnd_snd", Sfx.SoundOn ? 1 : 0); UI.Label(snd).text = Sfx.SoundOn ? "SOUND ON" : "SOUND OFF"; }, 22);
+        mus = UI.Btn(menuRoot.transform, Sfx.MusicOn ? "MUSIC ON" : "MUSIC OFF", greyBtn, new Vector2(0, .5f), new Vector2(260, -198), new Vector2(260, 56), () => { Sfx.MusicOn = !Sfx.MusicOn; PlayerPrefs.SetInt("pnd_mus", Sfx.MusicOn ? 1 : 0); Sfx.ApplyMusic(); UI.Label(mus).text = Sfx.MusicOn ? "MUSIC ON" : "MUSIC OFF"; }, 22);
+        menuStars = UI.Txt(menuRoot.transform, "", 22, new Color(1, 1, 1, .7f), TextAnchor.MiddleLeft, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(260, -258), new Vector2(300, 30), FontStyle.Bold);
+        UI.Img(menuRoot.transform, "hero", Art.MenuHero(), Color.white, new Vector2(1, .5f), new Vector2(1, .5f), new Vector2(1, .5f), new Vector2(-40, 10), new Vector2(560, 540));
+        UI.Txt(menuRoot.transform, "Tap floor = walk    tap furniture = use    SNEAK past pets", 16, new Color(1, 1, 1, .4f), TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(0, 0), new Vector2(530, 28), new Vector2(800, 24));
 
         // ---------------- SEASONS
         seasonsRoot = UI.Full(C, "seasons").gameObject;
-        UI.Img(seasonsRoot.transform, "shade", Art.White, new Color(0.08f, .04f, .12f, .55f), Vector2.zero, Vector2.one, new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
-        UI.Shadowed(UI.Txt(seasonsRoot.transform, "PICK A SEASON", 46, Color.white, TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -70), new Vector2(800, 60), FontStyle.Bold), 4);
+        UI.Img(seasonsRoot.transform, "shade", Art.White, new Color(.055f, .055f, .06f, .72f), Vector2.zero, Vector2.one, new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
+        UI.Txt(seasonsRoot.transform, "PICK A SEASON", 42, Color.white, TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -64), new Vector2(800, 56), FontStyle.Bold);
         string[] blurbs = { "A quiet suburb. A very loud neighbour.", "Sun, sand and seagulls. Grumbold's holiday is ruined.", "A creaky manor, a full moon and candles everywhere." };
         for (int s = 0; s < 3; s++)
         {
@@ -327,114 +330,107 @@ public class Game : MonoBehaviour
             var b = UI.Btn(seasonsRoot.transform, "", Art.SeasonCol[s], new Vector2(.5f, .5f), new Vector2((s - 1) * 340, -10), new Vector2(310, 380), () => ShowEpisodes(ss));
             var thumb = UI.Img(b.transform, "thumb", Art.Room(s, s == 0 ? "living" : s == 1 ? "bar" : "foyer", "room_" + s + "_" + (s == 0 ? "living" : s == 1 ? "bar" : "foyer")), Color.white, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -16), new Vector2(278, 170));
             var prop = Art.Prop(s == 0 ? "sofa" : s == 1 ? "tikibar" : "throne");
-            var pi = UI.Img(thumb.transform, "prop", prop.sprite, Color.white, new Vector2(.5f, 0), new Vector2(.5f, 0), new Vector2(.5f, 0), new Vector2(0, 8), new Vector2(prop.sprite.rect.width, prop.sprite.rect.height) * .9f);
-            UI.Shadowed(UI.Txt(b.transform, Levels.SeasonTag[s], 22, new Color(1, 1, 1, .9f), TextAnchor.MiddleCenter, new Vector2(0, .5f), new Vector2(1, .5f), new Vector2(0, -16), new Vector2(-20, 30), FontStyle.Bold));
-            UI.Shadowed(UI.Txt(b.transform, Levels.SeasonNames[s], 32, Color.white, TextAnchor.MiddleCenter, new Vector2(0, .5f), new Vector2(1, .5f), new Vector2(0, -52), new Vector2(-20, 44), FontStyle.Bold));
-            UI.Txt(b.transform, blurbs[s], 18, new Color(1, 1, 1, .9f), TextAnchor.MiddleCenter, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 80), new Vector2(-36, 50));
-            var stt = UI.Shadowed(UI.Txt(b.transform, "", 24, Art.Yellow, TextAnchor.MiddleCenter, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 32), new Vector2(-20, 34), FontStyle.Bold)); stt.name = "stars"; stt.gameObject.name = "stars";
-            var lk = UI.Img(b.transform, "lock", Art.Panel(24), new Color(.1f, .06f, .14f, .7f), Vector2.zero, Vector2.one, new Vector2(.5f, .5f), Vector2.zero, Vector2.zero, true); lk.gameObject.name = "lock";
-            UI.Shadowed(UI.Txt(lk.transform, "LOCKED", 34, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(0, 30), Vector2.zero, FontStyle.Bold));
+            UI.Img(thumb.transform, "prop", prop.sprite, Color.white, new Vector2(.5f, 0), new Vector2(.5f, 0), new Vector2(.5f, 0), new Vector2(0, 8), new Vector2(prop.sprite.rect.width, prop.sprite.rect.height) * .9f);
+            UI.Txt(b.transform, Levels.SeasonTag[s], 20, new Color(1, 1, 1, .7f), TextAnchor.MiddleCenter, new Vector2(0, .5f), new Vector2(1, .5f), new Vector2(0, -16), new Vector2(-20, 30), FontStyle.Bold);
+            UI.Txt(b.transform, Levels.SeasonNames[s], 30, Color.white, TextAnchor.MiddleCenter, new Vector2(0, .5f), new Vector2(1, .5f), new Vector2(0, -52), new Vector2(-20, 44), FontStyle.Bold);
+            UI.Txt(b.transform, blurbs[s], 18, new Color(1, 1, 1, .75f), TextAnchor.MiddleCenter, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 80), new Vector2(-36, 50));
+            var stt = UI.Txt(b.transform, "", 22, Color.white, TextAnchor.MiddleCenter, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 32), new Vector2(-20, 34), FontStyle.Bold); stt.gameObject.name = "stars";
+            var lk = UI.Img(b.transform, "lock", Art.Panel(16), new Color(.05f, .05f, .06f, .78f), Vector2.zero, Vector2.one, new Vector2(.5f, .5f), Vector2.zero, Vector2.zero, true); lk.gameObject.name = "lock";
+            UI.Txt(lk.transform, "LOCKED", 32, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(0, 30), Vector2.zero, FontStyle.Bold);
             seasonCards.Add(b.gameObject);
         }
-        UI.Btn(seasonsRoot.transform, "BACK", new Color(.35f, .3f, .45f), new Vector2(0, 1), new Vector2(110, -60), new Vector2(160, 64), ShowMenu, 26);
+        UI.Btn(seasonsRoot.transform, "BACK", greyBtn, new Vector2(0, 1), new Vector2(110, -52), new Vector2(160, 56), ShowMenu, 24);
 
         // ---------------- EPISODES
         episodesRoot = UI.Full(C, "episodes").gameObject;
-        UI.Img(episodesRoot.transform, "shade", Art.White, new Color(0.08f, .04f, .12f, .55f), Vector2.zero, Vector2.one, new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
-        epTitle = UI.Shadowed(UI.Txt(episodesRoot.transform, "", 42, Color.white, TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -70), new Vector2(900, 60), FontStyle.Bold), 4);
+        UI.Img(episodesRoot.transform, "shade", Art.White, new Color(.055f, .055f, .06f, .72f), Vector2.zero, Vector2.one, new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
+        epTitle = UI.Txt(episodesRoot.transform, "", 38, Color.white, TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -64), new Vector2(900, 56), FontStyle.Bold);
         episodesRow = UI.Rect(episodesRoot.transform, "row", new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, -10), new Vector2(1200, 300));
-        UI.Btn(episodesRoot.transform, "BACK", new Color(.35f, .3f, .45f), new Vector2(0, 1), new Vector2(110, -60), new Vector2(160, 64), ShowSeasons, 26);
+        UI.Btn(episodesRoot.transform, "BACK", greyBtn, new Vector2(0, 1), new Vector2(110, -52), new Vector2(160, 56), ShowSeasons, 24);
 
-        // ---------------- INTRO CARD (clapperboard)
+        // ---------------- INTRO
         introRoot = UI.Full(C, "intro").gameObject;
-        UI.Img(introRoot.transform, "shade", Art.White, new Color(0, 0, 0, .45f), Vector2.zero, Vector2.one, new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
-        var ic = UI.Panel(introRoot.transform, "card", dark, new Vector2(.5f, .5f), new Vector2(0, 0), new Vector2(720, 430), 30);
-        var stripe = UI.Img(ic.transform, "clap", Art.Panel(22), Art.Cream, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -14), new Vector2(690, 46), true);
-        for (int i = 0; i < 9; i++) UI.Img(stripe.transform, "s", Art.White, Art.Ink, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(.5f, .5f), new Vector2(30 + i * 80, 0), new Vector2(34, 46)).rectTransform.localRotation = Quaternion.Euler(0, 0, 25);
-        introSub = UI.Txt(ic.transform, "", 24, Art.Orange, TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -92), new Vector2(680, 34), FontStyle.Bold);
-        introTitle = UI.Shadowed(UI.Txt(ic.transform, "", 52, Color.white, TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -140), new Vector2(680, 64), FontStyle.Bold), 3);
-        introHint = UI.Txt(ic.transform, "", 23, new Color(1, 1, 1, .9f), TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -212), new Vector2(620, 80));
-        introStats = UI.Txt(ic.transform, "", 22, Art.Yellow, TextAnchor.MiddleCenter, new Vector2(.5f, 0), new Vector2(.5f, 0), new Vector2(0, 118), new Vector2(680, 30), FontStyle.Bold);
-        UI.Btn(ic.transform, "ACTION!", Art.Red, new Vector2(.5f, 0), new Vector2(80, 56), new Vector2(240, 72), BeginPlay, 34);
-        UI.Btn(ic.transform, "BACK", new Color(.35f, .3f, .45f), new Vector2(.5f, 0), new Vector2(-150, 56), new Vector2(160, 64), () => ShowEpisodes(cur.season), 24);
+        UI.Img(introRoot.transform, "shade", Art.White, new Color(0, 0, 0, .5f), Vector2.zero, Vector2.one, new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
+        var ic = UI.Panel(introRoot.transform, "card", dark, new Vector2(.5f, .5f), new Vector2(0, 0), new Vector2(680, 360), 20);
+        UI.Img(ic.transform, "line", Art.White, Art.Red, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, 0), new Vector2(680, 6));
+        introSub = UI.Txt(ic.transform, "", 20, new Color(1, 1, 1, .6f), TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -44), new Vector2(640, 28), FontStyle.Bold);
+        introTitle = UI.Txt(ic.transform, "", 46, Color.white, TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -92), new Vector2(640, 58), FontStyle.Bold);
+        introHint = UI.Txt(ic.transform, "", 22, new Color(1, 1, 1, .8f), TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -164), new Vector2(600, 72));
+        introStats = UI.Txt(ic.transform, "", 20, Color.white, TextAnchor.MiddleCenter, new Vector2(.5f, 0), new Vector2(.5f, 0), new Vector2(0, 108), new Vector2(640, 28), FontStyle.Bold);
+        UI.Btn(ic.transform, "ACTION!", whiteBtn, new Vector2(.5f, 0), new Vector2(80, 50), new Vector2(220, 60), BeginPlay, 28);
+        UI.Btn(ic.transform, "BACK", greyBtn, new Vector2(.5f, 0), new Vector2(-150, 50), new Vector2(150, 56), () => ShowEpisodes(cur.season), 22);
 
         // ---------------- HUD
         hudRoot = UI.Full(C, "hud").gameObject; var hr = hudRoot.transform;
-        // top-left group, spaced from the screen edges
-        UI.Btn(hr, "II", new Color(.3f, .22f, .38f), new Vector2(0, 1), new Vector2(28 + 32, -24 - 32), new Vector2(64, 64), Pause, 28);
-        var tp = UI.Panel(hr, "timer", dark, new Vector2(0, 1), new Vector2(108, -24), new Vector2(116, 64)); tp.rectTransform.pivot = new Vector2(0, 1); tp.rectTransform.anchoredPosition = new Vector2(108, -24);
+        UI.Btn(hr, "II", greyBtn, new Vector2(0, 1), new Vector2(28 + 32, -24 - 32), new Vector2(64, 64), Pause, 26);
+        var tp = UI.Panel(hr, "timer", chip, new Vector2(0, 1), new Vector2(108, -24), new Vector2(116, 64)); tp.rectTransform.pivot = new Vector2(0, 1); tp.rectTransform.anchoredPosition = new Vector2(108, -24);
         timerT = UI.Txt(tp.transform, "0:00", 30, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, FontStyle.Bold);
-        var rp = UI.Panel(hr, "rating", dark, new Vector2(0, 1), Vector2.zero, new Vector2(270, 64)); rp.rectTransform.pivot = new Vector2(0, 1); rp.rectTransform.anchoredPosition = new Vector2(236, -24);
-        onAirDot = UI.Img(rp.transform, "dot", Art.Circle, Art.OnAir, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(.5f, .5f), new Vector2(22, 10), new Vector2(16, 16));
-        UI.Txt(rp.transform, "RATING", 16, new Color(1, 1, 1, .8f), TextAnchor.MiddleLeft, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(76, 11), new Vector2(90, 20), FontStyle.Bold);
-        var rbg = UI.Img(rp.transform, "bar", Art.Panel(10), new Color(1, 1, 1, .15f), new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(14, -13), new Vector2(170, 16), true);
-        ratingFill = UI.Img(rbg.transform, "fill", Art.White, Art.Yellow, Vector2.zero, Vector2.one, new Vector2(0, .5f), Vector2.zero, Vector2.zero);
+        var rp = UI.Panel(hr, "rating", chip, new Vector2(0, 1), Vector2.zero, new Vector2(270, 64)); rp.rectTransform.pivot = new Vector2(0, 1); rp.rectTransform.anchoredPosition = new Vector2(236, -24);
+        onAirDot = UI.Img(rp.transform, "dot", Art.Circle, Art.Red, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(.5f, .5f), new Vector2(22, 10), new Vector2(14, 14));
+        UI.Txt(rp.transform, "RATING", 15, new Color(1, 1, 1, .7f), TextAnchor.MiddleLeft, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(76, 11), new Vector2(90, 20), FontStyle.Bold);
+        var rbg = UI.Img(rp.transform, "bar", Art.Panel(8), new Color(1, 1, 1, .12f), new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(14, -13), new Vector2(170, 14), true);
+        ratingFill = UI.Img(rbg.transform, "fill", Art.White, Color.white, Vector2.zero, Vector2.one, new Vector2(0, .5f), Vector2.zero, Vector2.zero);
         ratingFill.type = Image.Type.Filled; ratingFill.fillMethod = Image.FillMethod.Horizontal; ratingFill.fillAmount = 0;
-        ratingT = UI.Txt(rp.transform, "0%", 28, Art.Yellow, TextAnchor.MiddleRight, new Vector2(1, .5f), new Vector2(1, .5f), new Vector2(-46, 0), new Vector2(80, 50), FontStyle.Bold);
-        var pp = UI.Panel(hr, "pranks", dark, new Vector2(0, 1), Vector2.zero, new Vector2(370, 40)); pp.rectTransform.pivot = new Vector2(0, 1); pp.rectTransform.anchoredPosition = new Vector2(28, -100);
+        ratingT = UI.Txt(rp.transform, "0%", 26, Color.white, TextAnchor.MiddleRight, new Vector2(1, .5f), new Vector2(1, .5f), new Vector2(-46, 0), new Vector2(80, 50), FontStyle.Bold);
+        var pp = UI.Panel(hr, "pranks", chip, new Vector2(0, 1), Vector2.zero, new Vector2(370, 40)); pp.rectTransform.pivot = new Vector2(0, 1); pp.rectTransform.anchoredPosition = new Vector2(28, -100);
         pranksT = UI.Txt(pp.transform, "", 20, Color.white, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(10, 0), new Vector2(-24, 0), FontStyle.Bold);
-        // top-right: rage meter + next activity
-        var ap = UI.Panel(hr, "anger", dark, new Vector2(1, 1), Vector2.zero, new Vector2(300, 64)); ap.rectTransform.pivot = new Vector2(1, 1); ap.rectTransform.anchoredPosition = new Vector2(-28, -24);
-        angerFace = UI.Img(ap.transform, "face", Art.Neighbour.headAngry, Color.white, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(.5f, .5f), new Vector2(34, 0), new Vector2(50, 50)).rectTransform;
-        UI.Txt(ap.transform, "GRUMBOLD'S RAGE", 15, new Color(1, 1, 1, .8f), TextAnchor.MiddleLeft, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(150, 12), new Vector2(200, 20), FontStyle.Bold);
-        var abg = UI.Img(ap.transform, "bar", Art.Panel(10), new Color(1, 1, 1, .15f), new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(66, -12), new Vector2(214, 18), true);
+        var ap = UI.Panel(hr, "anger", chip, new Vector2(1, 1), Vector2.zero, new Vector2(300, 64)); ap.rectTransform.pivot = new Vector2(1, 1); ap.rectTransform.anchoredPosition = new Vector2(-28, -24);
+        angerFace = UI.Img(ap.transform, "face", Art.White, Art.Red, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(.5f, .5f), new Vector2(22, 0), new Vector2(18, 18)).rectTransform;
+        UI.Txt(ap.transform, "RAGE", 15, new Color(1, 1, 1, .75f), TextAnchor.MiddleLeft, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(130, 12), new Vector2(200, 20), FontStyle.Bold);
+        var abg = UI.Img(ap.transform, "bar", Art.Panel(8), new Color(1, 1, 1, .12f), new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(44, -12), new Vector2(236, 16), true);
         angerFill = UI.Img(abg.transform, "fill", Art.White, Art.Red, Vector2.zero, Vector2.one, new Vector2(0, .5f), Vector2.zero, Vector2.zero);
         angerFill.type = Image.Type.Filled; angerFill.fillMethod = Image.FillMethod.Horizontal;
-        var np = UI.Panel(hr, "next", dark, new Vector2(1, 1), Vector2.zero, new Vector2(300, 48)); np.rectTransform.pivot = new Vector2(1, 1); np.rectTransform.anchoredPosition = new Vector2(-28, -96);
-        nextIcon = UI.Img(np.transform, "icon", Art.White, Color.white, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(.5f, .5f), new Vector2(30, 0), new Vector2(40, 40));
+        var np = UI.Panel(hr, "next", chip, new Vector2(1, 1), Vector2.zero, new Vector2(300, 48)); np.rectTransform.pivot = new Vector2(1, 1); np.rectTransform.anchoredPosition = new Vector2(-28, -96);
+        nextIcon = UI.Img(np.transform, "icon", Art.White, Color.white, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(.5f, .5f), new Vector2(30, 0), new Vector2(36, 36));
         nextT = UI.Txt(np.transform, "", 20, Color.white, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(30, 0), new Vector2(-70, 0), FontStyle.Bold);
-        // bottom-left: SNEAK toggle
-        var sb = UI.Btn(hr, "SNEAK", new Color(.25f, .2f, .3f), new Vector2(0, 0), new Vector2(28 + 90, 24 + 38), new Vector2(180, 76), ToggleSneak, 26);
+        var sb = UI.Btn(hr, "SNEAK", greyBtn, new Vector2(0, 0), new Vector2(28 + 90, 24 + 38), new Vector2(180, 72), ToggleSneak, 24);
         sneakImg = sb.GetComponent<Image>(); sneakT = UI.Label(sb);
-        // bottom-centre: inventory
-        var inv = UI.Panel(hr, "inv", dark, new Vector2(.5f, 0), new Vector2(0, 24 + 38), new Vector2(6 * 74 + 20, 84)); inv.rectTransform.pivot = new Vector2(.5f, .5f);
+        var inv = UI.Panel(hr, "inv", chip, new Vector2(.5f, 0), new Vector2(0, 24 + 38), new Vector2(6 * 74 + 20, 84)); inv.rectTransform.pivot = new Vector2(.5f, .5f);
         for (int i = 0; i < 6; i++)
         {
-            var s = UI.Img(inv.transform, "slot", Art.Panel(14), new Color(1, 1, 1, .35f), new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(.5f, .5f), new Vector2(47 + i * 74, 0), new Vector2(64, 64), true);
-            s.color = new Color(1, 1, 1, .3f); invSlots.Add(s);
-            var ii = UI.Img(s.transform, "icon", Art.White, Color.white, new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(56, 56)); invIcons.Add(ii);
+            var sl = UI.Img(inv.transform, "slot", Art.Panel(12), new Color(1, 1, 1, .18f), new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(.5f, .5f), new Vector2(47 + i * 74, 0), new Vector2(64, 64), true);
+            invSlots.Add(sl);
+            var ii = UI.Img(sl.transform, "icon", Art.White, Color.white, new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(52, 52)); invIcons.Add(ii);
         }
-        UI.Txt(inv.transform, "ITEMS", 14, new Color(1, 1, 1, .6f), TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, 10), new Vector2(100, 20), FontStyle.Bold);
-        // toast
-        toastBg = UI.Panel(hr, "toast", new Color(0, 0, 0, 0), new Vector2(.5f, 1), new Vector2(0, -170), new Vector2(700, 50), 24); toastRT = toastBg.rectTransform;
-        toastT = UI.Txt(toastBg.transform, "", 22, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-30, 0), FontStyle.Bold);
+        UI.Txt(inv.transform, "ITEMS", 13, new Color(1, 1, 1, .45f), TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, 10), new Vector2(100, 20), FontStyle.Bold);
+        toastBg = UI.Panel(hr, "toast", new Color(0, 0, 0, 0), new Vector2(.5f, 1), new Vector2(0, -170), new Vector2(700, 48), 16); toastRT = toastBg.rectTransform;
+        toastT = UI.Txt(toastBg.transform, "", 20, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-20, 0), FontStyle.Bold);
 
         // ---------------- PAUSE
         pauseRoot = UI.Full(C, "pause").gameObject;
         var ps = UI.Img(pauseRoot.transform, "shade", Art.White, new Color(0, 0, 0, .55f), Vector2.zero, Vector2.one, new Vector2(.5f, .5f), Vector2.zero, Vector2.zero); ps.raycastTarget = true;
-        var pc = UI.Panel(pauseRoot.transform, "card", dark, new Vector2(.5f, .5f), Vector2.zero, new Vector2(460, 470), 30);
-        UI.Shadowed(UI.Txt(pc.transform, "COMMERCIAL BREAK", 34, Art.Yellow, TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -48), new Vector2(440, 50), FontStyle.Bold), 3);
-        UI.Btn(pc.transform, "RESUME", Art.Green, new Vector2(.5f, 1), new Vector2(0, -126), new Vector2(320, 70), Resume, 30);
-        UI.Btn(pc.transform, "RESTART", Art.Orange, new Vector2(.5f, 1), new Vector2(0, -210), new Vector2(320, 70), () => StartLevel(curIdx), 30);
-        UI.Btn(pc.transform, "EPISODES", Art.Blue, new Vector2(.5f, 1), new Vector2(0, -294), new Vector2(320, 70), () => ShowEpisodes(cur.season), 30);
+        var pc = UI.Panel(pauseRoot.transform, "card", dark, new Vector2(.5f, .5f), Vector2.zero, new Vector2(420, 400), 20);
+        UI.Txt(pc.transform, "PAUSED", 32, Color.white, TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -40), new Vector2(400, 44), FontStyle.Bold);
+        UI.Btn(pc.transform, "RESUME", whiteBtn, new Vector2(.5f, 1), new Vector2(0, -110), new Vector2(280, 60), Resume, 26);
+        UI.Btn(pc.transform, "RESTART", greyBtn, new Vector2(.5f, 1), new Vector2(0, -182), new Vector2(280, 60), () => StartLevel(curIdx), 26);
+        UI.Btn(pc.transform, "EPISODES", greyBtn, new Vector2(.5f, 1), new Vector2(0, -254), new Vector2(280, 60), () => ShowEpisodes(cur.season), 26);
         Button ps1 = null, pm1 = null;
-        ps1 = UI.Btn(pc.transform, Sfx.SoundOn ? "SOUND ON" : "SOUND OFF", new Color(.3f, .25f, .4f), new Vector2(.5f, 1), new Vector2(-82, -380), new Vector2(156, 58), () => { Sfx.SoundOn = !Sfx.SoundOn; PlayerPrefs.SetInt("pnd_snd", Sfx.SoundOn ? 1 : 0); UI.Label(ps1).text = Sfx.SoundOn ? "SOUND ON" : "SOUND OFF"; }, 20);
-        pm1 = UI.Btn(pc.transform, Sfx.MusicOn ? "MUSIC ON" : "MUSIC OFF", new Color(.3f, .25f, .4f), new Vector2(.5f, 1), new Vector2(82, -380), new Vector2(156, 58), () => { Sfx.MusicOn = !Sfx.MusicOn; PlayerPrefs.SetInt("pnd_mus", Sfx.MusicOn ? 1 : 0); Sfx.ApplyMusic(); UI.Label(pm1).text = Sfx.MusicOn ? "MUSIC ON" : "MUSIC OFF"; }, 20);
+        ps1 = UI.Btn(pc.transform, Sfx.SoundOn ? "SOUND ON" : "SOUND OFF", greyBtn, new Vector2(.5f, 1), new Vector2(-76, -330), new Vector2(140, 52), () => { Sfx.SoundOn = !Sfx.SoundOn; PlayerPrefs.SetInt("pnd_snd", Sfx.SoundOn ? 1 : 0); UI.Label(ps1).text = Sfx.SoundOn ? "SOUND ON" : "SOUND OFF"; }, 18);
+        pm1 = UI.Btn(pc.transform, Sfx.MusicOn ? "MUSIC ON" : "MUSIC OFF", greyBtn, new Vector2(.5f, 1), new Vector2(76, -330), new Vector2(140, 52), () => { Sfx.MusicOn = !Sfx.MusicOn; PlayerPrefs.SetInt("pnd_mus", Sfx.MusicOn ? 1 : 0); Sfx.ApplyMusic(); UI.Label(pm1).text = Sfx.MusicOn ? "MUSIC ON" : "MUSIC OFF"; }, 18);
 
-        // ---------------- RESULT CARD
+        // ---------------- RESULT
         resultRoot = UI.Full(C, "result").gameObject;
         var rs = UI.Img(resultRoot.transform, "shade", Art.White, new Color(0, 0, 0, .55f), Vector2.zero, Vector2.one, new Vector2(.5f, .5f), Vector2.zero, Vector2.zero); rs.raycastTarget = true;
-        resCard = UI.Panel(resultRoot.transform, "card", dark, new Vector2(.5f, .5f), new Vector2(0, 0), new Vector2(700, 520), 30);
+        resCard = UI.Panel(resultRoot.transform, "card", dark, new Vector2(.5f, .5f), new Vector2(0, 0), new Vector2(680, 440), 20);
         var rt = resCard.transform;
-        resTitle = UI.Shadowed(UI.Txt(rt, "", 54, Art.Yellow, TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -54), new Vector2(680, 66), FontStyle.Bold), 4);
-        resSub = UI.Txt(rt, "", 24, new Color(1, 1, 1, .8f), TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -104), new Vector2(680, 30), FontStyle.Bold);
-        for (int i = 0; i < 3; i++) { resStars[i] = UI.Img(rt, "star", Art.Star, Color.gray, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(.5f, .5f), new Vector2((i - 1) * 96, -170 - (i == 1 ? 8 : 0)), new Vector2(i == 1 ? 92 : 78, i == 1 ? 92 : 78)); }
-        resRating = UI.Shadowed(UI.Txt(rt, "", 34, Color.white, TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -244), new Vector2(680, 44), FontStyle.Bold));
-        resStats = UI.Txt(rt, "", 22, new Color(1, 1, 1, .9f), TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -286), new Vector2(680, 30));
-        resLine = UI.Txt(rt, "", 22, Art.Orange, TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -336), new Vector2(620, 56), FontStyle.Bold);
-        resBest = UI.Txt(rt, "", 20, new Color(1, 1, 1, .7f), TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -384), new Vector2(680, 28));
-        resBadge = UI.Panel(rt, "badge", Art.Pink, new Vector2(1, 1), new Vector2(-90, -150), new Vector2(170, 52), 24);
-        UI.Shadowed(UI.Txt(resBadge.transform, "NEW RECORD!", 24, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, FontStyle.Bold));
-        UI.Btn(rt, "RETRY", Art.Orange, new Vector2(.5f, 0), new Vector2(-220, 64), new Vector2(190, 72), () => StartLevel(curIdx), 28);
-        UI.Btn(rt, "EPISODES", Art.Blue, new Vector2(.5f, 0), new Vector2(0, 64), new Vector2(210, 72), () => ShowEpisodes(cur.season), 28);
-        resNext = UI.Btn(rt, "NEXT", Art.Green, new Vector2(.5f, 0), new Vector2(220, 64), new Vector2(190, 72), () => StartLevel(curIdx + 1), 28);
+        resTitle = UI.Txt(rt, "", 48, Color.white, TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -44), new Vector2(640, 58), FontStyle.Bold);
+        resSub = UI.Txt(rt, "", 20, new Color(1, 1, 1, .65f), TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -88), new Vector2(640, 26), FontStyle.Bold);
+        for (int i = 0; i < 3; i++) { resStars[i] = UI.Img(rt, "star", Art.Star, new Color(1, 1, 1, .2f), new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(.5f, .5f), new Vector2((i - 1) * 88, -148), new Vector2(i == 1 ? 80 : 68, i == 1 ? 80 : 68)); }
+        resRating = UI.Txt(rt, "", 30, Color.white, TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -210), new Vector2(640, 38), FontStyle.Bold);
+        resStats = UI.Txt(rt, "", 20, new Color(1, 1, 1, .8f), TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -246), new Vector2(640, 26));
+        resLine = UI.Txt(rt, "", 20, new Color(1, 1, 1, .7f), TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -288), new Vector2(600, 48), FontStyle.Bold);
+        resBest = UI.Txt(rt, "", 18, new Color(1, 1, 1, .5f), TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -328), new Vector2(640, 24));
+        resBadge = UI.Panel(rt, "badge", Art.Red, new Vector2(1, 1), new Vector2(-90, -130), new Vector2(160, 44), 16);
+        UI.Txt(resBadge.transform, "NEW RECORD!", 20, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, FontStyle.Bold);
+        UI.Btn(rt, "RETRY", greyBtn, new Vector2(.5f, 0), new Vector2(-210, 52), new Vector2(180, 60), () => StartLevel(curIdx), 24);
+        UI.Btn(rt, "EPISODES", greyBtn, new Vector2(.5f, 0), new Vector2(0, 52), new Vector2(190, 60), () => ShowEpisodes(cur.season), 24);
+        resNext = UI.Btn(rt, "NEXT", whiteBtn, new Vector2(.5f, 0), new Vector2(210, 52), new Vector2(180, 60), () => StartLevel(curIdx + 1), 24);
 
-        // ---------------- overlays
         flash = UI.Img(C, "flash", Art.White, new Color(1, 1, 1, 0), Vector2.zero, Vector2.one, new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
         fade = UI.Img(C, "fade", Art.White, Color.black, Vector2.zero, Vector2.one, new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
         rotateRoot = UI.Full(C, "rotate").gameObject;
-        var rr = UI.Img(rotateRoot.transform, "bg", Art.White, new Color(.1f, .06f, .14f, .96f), Vector2.zero, Vector2.one, new Vector2(.5f, .5f), Vector2.zero, Vector2.zero); rr.raycastTarget = true;
-        UI.Shadowed(UI.Txt(rotateRoot.transform, "Rotate your phone\nto landscape", 44, Color.white, TextAnchor.MiddleCenter, new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(600, 400), FontStyle.Bold), 3);
+        var rr = UI.Img(rotateRoot.transform, "bg", Art.White, new Color(.055f, .055f, .06f, 1f), Vector2.zero, Vector2.one, new Vector2(.5f, .5f), Vector2.zero, Vector2.zero); rr.raycastTarget = true;
+        UI.Txt(rotateRoot.transform, "Rotate your phone\nto landscape", 40, Color.white, TextAnchor.MiddleCenter, new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(600, 400), FontStyle.Bold);
         rotateRoot.SetActive(false);
     }
 }
