@@ -13,7 +13,7 @@ public class Game : MonoBehaviour
     GameObject menuRoot, seasonsRoot, episodesRoot, introRoot, hudRoot, pauseRoot, resultRoot, rotateRoot;
     Image fade, flash; float fadeA, flashA, shake, slowT;
     // HUD
-    Text timerT, ratingT, pranksT, nextT, toastT, sneakT, introTitle, introSub, introHint, introStats, epTitle, menuStars;
+    Text timerT, ratingT, pranksT, nextT, toastT, sneakT, introTitle, introSub, introHint, introStats, epTitle, menuStars, episodeT, edgeHint;
     Image ratingFill, angerFill, nextIcon, sneakImg, onAirDot, toastBg; RectTransform toastRT, angerFace; float toastT0 = -99, shownRating;
     readonly List<Image> invSlots = new List<Image>(); readonly List<Image> invIcons = new List<Image>();
     RectTransform episodesRow; readonly List<GameObject> seasonCards = new List<GameObject>();
@@ -119,7 +119,7 @@ public class Game : MonoBehaviour
     void BeginPlay() { Clear(); st = St.Play; hudRoot.SetActive(true); shownRating = 0; Toast(curIdx == 0 ? "Tap the floor to walk. Tap furniture to use it. Icons show what you can do." : "ACTION! We're live.", 4); Sfx.Play("door"); }
     void Pause() { if (st != St.Play) return; st = St.Pause; pauseRoot.SetActive(true); Time.timeScale = 0; }
     void Resume() { pauseRoot.SetActive(false); st = St.Play; Time.timeScale = 1; }
-    void ToggleSneak() { if (W == null) return; W.sneak = !W.sneak; sneakImg.color = W.sneak ? Art.Red : new Color(.28f, .28f, .3f, .92f); sneakT.color = W.sneak ? Color.white : Color.white; sneakT.text = W.sneak ? "SNEAKING" : "SNEAK"; }
+    void ToggleSneak() { if (W == null) return; W.sneak = !W.sneak; sneakImg.color = W.sneak ? new Color(.88f, .12f, .12f, .85f) : new Color(.18f, .18f, .2f, .55f); sneakT.color = Color.white; sneakT.text = W.sneak ? "SNEAKING" : "SNEAK"; }
 
     void OnPrank(PrankDef k, bool combo) { flashA = .18f; }
     void OnFinished(string r)
@@ -174,7 +174,7 @@ public class Game : MonoBehaviour
         fadeA = Mathf.Max(0, fadeA - dt * 2.5f); fade.color = new Color(0, 0, 0, fadeA); fade.raycastTarget = fadeA > .5f;
         flashA = Mathf.Max(0, flashA - dt * 2); flash.color = new Color(.88f, .12f, .12f, flashA * .7f);
         bool portrait = Screen.height > Screen.width * 1.05f; rotateRoot.SetActive(portrait);
-        if (toastRT != null) { float a = Mathf.Clamp01((toastT0 - Time.unscaledTime) * 2); toastBg.color = new Color(.1f, .1f, .12f, .9f * a); toastT.color = new Color(1, 1, 1, a); }
+        if (toastRT != null) { float a = Mathf.Clamp01((toastT0 - Time.unscaledTime) * 2); toastBg.color = new Color(0, 0, 0, 0); toastT.color = new Color(1, 1, 1, a); }
     }
 
     void HandleInput()
@@ -193,47 +193,68 @@ public class Game : MonoBehaviour
     {
         if (W == null) return;
         float aspect = (float)Screen.width / Mathf.Max(1, Screen.height);
-        float topPx = 92, botPx = st == St.Play || st == St.Pause ? 104 : 30; float refH = 720;
-        float houseBot = -.45f, houseTop = W.floors * Art.FloorH + (W.floors == 1 ? 1.2f : .25f);
-        float u = 1 - (topPx + botPx) / refH; float viewH = (houseTop - houseBot) / u;
-        if (st == St.Menu || st == St.Seasons || st == St.Episodes) viewH = (houseTop - houseBot + 3.2f);
-        float size = viewH / 2; float viewW = viewH * aspect;
-        float cy = houseBot - botPx / refH * viewH + viewH / 2;
-        if (st == St.Menu || st == St.Seasons || st == St.Episodes) cy = houseBot + viewH / 2 - .4f;
-        float cx = W.width / 2;
-        if (viewW < W.width + 1.2f)
-        {
-            float target = W.pl != null ? W.pl.pos.x : W.nb.pos.x;
-            if (st == St.Menu || st == St.Seasons || st == St.Episodes) target = W.width / 2 + Mathf.Sin(menuT * .15f) * (W.width - viewW + 1.2f) / 2;
-            cx = Mathf.Clamp(target, viewW / 2 - .6f, W.width - viewW / 2 + .6f);
-        }
+        bool play = st == St.Play || st == St.Pause || st == St.Intro || st == St.Result;
+        // ~1.7 rooms wide so a stick figure is ~35–45% of screen height.
+        float viewW = play ? Art.RoomW * 1.7f : Mathf.Max(W.width + 1.5f, Art.RoomW * 3f);
+        float size = viewW / (2f * Mathf.Max(.5f, aspect));
+        Vector2 focus = W.pl != null ? W.pl.pos : W.nb.pos;
+        if (st == St.Intro && W.nb != null) focus = Vector2.Lerp(focus, W.nb.pos, .35f);
+        float halfW = size * aspect;
+        float cx = Mathf.Clamp(focus.x, halfW - .5f, Mathf.Max(halfW - .5f, W.width - halfW + .5f));
+        float floorY = W.pl != null ? (W.pl.OnStairs(W) ? W.pl.pos.y : W.pl.Floor * Art.FloorH) : (W.nb.Floor * Art.FloorH);
+        if (st != St.Play && st != St.Pause && W.nb != null) floorY = W.nb.Floor * Art.FloorH;
+        float viewH = size * 2f;
+        // Floor sits in the lower third so the figure reads large against the black void.
+        float cy = floorY + viewH * .32f;
+        if (!play) { cx = W.width / 2f; cy = (W.floors * Art.FloorH) * .45f; size = Mathf.Max(size, (W.floors * Art.FloorH + 1.5f) / 2f); }
         var want = new Vector3(cx, cy, -10);
-        camPos = snap ? want : Vector3.Lerp(camPos, want, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 6));
-        cam.orthographicSize = snap ? size : Mathf.Lerp(cam.orthographicSize, size, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 6));
+        camPos = snap ? want : Vector3.Lerp(camPos, want, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 5));
+        cam.orthographicSize = snap ? size : Mathf.Lerp(cam.orthographicSize, size, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 5));
         shake = Mathf.Max(0, shake - Time.unscaledDeltaTime * 1.6f);
-        var off = shake > 0 ? (Vector3)(Random.insideUnitCircle * shake * .35f) : Vector3.zero;
+        var off = shake > 0 ? (Vector3)(Random.insideUnitCircle * shake * .25f) : Vector3.zero;
         cam.transform.position = camPos + off;
+
+        if (edgeHint != null)
+        {
+            bool show = play && W.nb != null && st == St.Play;
+            if (show)
+            {
+                var vp = cam.WorldToViewportPoint(W.nb.pos + new Vector2(0, 1.6f));
+                show = vp.z > 0 && (vp.x < .07f || vp.x > .93f || vp.y < .1f || vp.y > .9f);
+                if (show)
+                {
+                    float ax = Mathf.Clamp(vp.x, .08f, .92f), ay = Mathf.Clamp(vp.y, .16f, .86f);
+                    edgeHint.rectTransform.anchorMin = edgeHint.rectTransform.anchorMax = new Vector2(ax, ay);
+                    edgeHint.rectTransform.anchoredPosition = Vector2.zero;
+                    edgeHint.text = vp.x < .5f ? "<  Grumbold" : "Grumbold  >";
+                    edgeHint.alignment = vp.x < .5f ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight;
+                }
+            }
+            edgeHint.gameObject.SetActive(show);
+        }
     }
 
     void UpdateHUD(float dt)
     {
         timerT.text = Clock(W.timeLeft); timerT.color = W.timeLeft < 20 ? Color.Lerp(Color.white, Art.Red, Mathf.PingPong(Time.time * 3, 1)) : Color.white;
         int rating = cur.MaxScore > 0 ? Mathf.RoundToInt(W.score * 100f / cur.MaxScore) : 0;
-        shownRating = Mathf.MoveTowards(shownRating, rating, dt * 60); ratingT.text = Mathf.RoundToInt(shownRating) + "%"; ratingFill.fillAmount = shownRating / 100f;
-        pranksT.text = "PRANKS  " + W.pranksDone + "/" + cur.pranks.Count + (W.pranksDone < cur.min ? "   (need " + cur.min + ")" : "   EXIT OPEN!");
-        pranksT.color = W.pranksDone >= cur.min ? Art.Red : Color.white;
+        shownRating = Mathf.MoveTowards(shownRating, rating, dt * 60);
+        ratingT.text = "Rating " + Mathf.RoundToInt(shownRating) + "%";
+        pranksT.text = "Pranks  " + W.pranksDone + "/" + cur.pranks.Count + (W.pranksDone < cur.min ? "  (need " + cur.min + ")" : "  — exit open");
+        pranksT.color = W.pranksDone >= cur.min ? Art.Red : new Color(1, 1, 1, .85f);
         angerFill.fillAmount = W.anger; angerFill.color = Art.Red;
-        angerFace.localRotation = Quaternion.Euler(0, 0, W.anger > .3f ? Mathf.Sin(Time.time * 30) * 6 * W.anger : 0);
         var na = W.NextAct; var np = W.PropOf(na.prop);
-        nextIcon.sprite = np.art.sprite; nextIcon.preserveAspect = true;
-        string verb = na.pose == Pose.Lie ? "Nap" : na.pose == Pose.Bath ? "Soak" : na.pose == Pose.Sit ? "Sit" : "Use";
-        nextT.text = "NEXT: " + (PropNames.TryGetValue(np.d.kind, out var nm) ? nm : np.d.kind);
-        onAirDot.color = new Color(1, .2f, .28f, .5f + .5f * Mathf.Round(Mathf.PingPong(Time.time * 1.5f, 1)));
+        nextT.text = "Next: " + (PropNames.TryGetValue(np.d.kind, out var nm) ? nm : np.d.kind);
+        if (episodeT != null)
+        {
+            var list = Levels.Season(cur.season);
+            episodeT.text = "Episode " + (list.IndexOf(cur) + 1);
+        }
         for (int i = 0; i < invSlots.Count; i++)
         {
             bool has = i < W.inventory.Count; invIcons[i].enabled = has;
             if (has) invIcons[i].sprite = Art.Item(W.inventory[i]);
-            invSlots[i].color = has ? new Color(1, 1, 1, .95f) : new Color(1, 1, 1, .35f);
+            invSlots[i].color = has ? new Color(1, 1, 1, .85f) : new Color(1, 1, 1, .16f);
         }
     }
 
@@ -266,7 +287,8 @@ public class Game : MonoBehaviour
         {
             p = new Pop(); p.sh = MkTM(-1); p.t = MkTM(0); pops.Add(p);
         }
-        p.t.text = p.sh.text = s; p.t.color = c; p.life = 2.0f; p.v = new Vector3(0, 1.0f, 0);
+        p.t.text = p.sh.text = s; p.t.color = c; p.life = 2.0f; p.v = new Vector3(0, 1.15f, 0);
+        float cs = s.Contains("COMBO") ? .10f : .07f; p.t.characterSize = p.sh.characterSize = cs;
         p.t.transform.position = new Vector3(at.x, at.y, 0); p.sh.transform.position = p.t.transform.position + new Vector3(.05f, -.05f, 0);
         p.t.gameObject.SetActive(true); p.sh.gameObject.SetActive(true);
     }
@@ -360,41 +382,35 @@ public class Game : MonoBehaviour
         UI.Btn(ic.transform, "ACTION!", whiteBtn, new Vector2(.5f, 0), new Vector2(80, 50), new Vector2(220, 60), BeginPlay, 28);
         UI.Btn(ic.transform, "BACK", greyBtn, new Vector2(.5f, 0), new Vector2(-150, 50), new Vector2(150, 56), () => ShowEpisodes(cur.season), 22);
 
-        // ---------------- HUD
+        // ---------------- HUD (floating white text, no chip panels)
         hudRoot = UI.Full(C, "hud").gameObject; var hr = hudRoot.transform;
-        UI.Btn(hr, "II", greyBtn, new Vector2(0, 1), new Vector2(28 + 32, -24 - 32), new Vector2(64, 64), Pause, 26);
-        var tp = UI.Panel(hr, "timer", chip, new Vector2(0, 1), new Vector2(108, -24), new Vector2(116, 64)); tp.rectTransform.pivot = new Vector2(0, 1); tp.rectTransform.anchoredPosition = new Vector2(108, -24);
-        timerT = UI.Txt(tp.transform, "0:00", 30, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, FontStyle.Bold);
-        var rp = UI.Panel(hr, "rating", chip, new Vector2(0, 1), Vector2.zero, new Vector2(270, 64)); rp.rectTransform.pivot = new Vector2(0, 1); rp.rectTransform.anchoredPosition = new Vector2(236, -24);
-        onAirDot = UI.Img(rp.transform, "dot", Art.Circle, Art.Red, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(.5f, .5f), new Vector2(22, 10), new Vector2(14, 14));
-        UI.Txt(rp.transform, "RATING", 15, new Color(1, 1, 1, .7f), TextAnchor.MiddleLeft, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(76, 11), new Vector2(90, 20), FontStyle.Bold);
-        var rbg = UI.Img(rp.transform, "bar", Art.Panel(8), new Color(1, 1, 1, .12f), new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(14, -13), new Vector2(170, 14), true);
-        ratingFill = UI.Img(rbg.transform, "fill", Art.White, Color.white, Vector2.zero, Vector2.one, new Vector2(0, .5f), Vector2.zero, Vector2.zero);
-        ratingFill.type = Image.Type.Filled; ratingFill.fillMethod = Image.FillMethod.Horizontal; ratingFill.fillAmount = 0;
-        ratingT = UI.Txt(rp.transform, "0%", 26, Color.white, TextAnchor.MiddleRight, new Vector2(1, .5f), new Vector2(1, .5f), new Vector2(-46, 0), new Vector2(80, 50), FontStyle.Bold);
-        var pp = UI.Panel(hr, "pranks", chip, new Vector2(0, 1), Vector2.zero, new Vector2(370, 40)); pp.rectTransform.pivot = new Vector2(0, 1); pp.rectTransform.anchoredPosition = new Vector2(28, -100);
-        pranksT = UI.Txt(pp.transform, "", 20, Color.white, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(10, 0), new Vector2(-24, 0), FontStyle.Bold);
-        var ap = UI.Panel(hr, "anger", chip, new Vector2(1, 1), Vector2.zero, new Vector2(300, 64)); ap.rectTransform.pivot = new Vector2(1, 1); ap.rectTransform.anchoredPosition = new Vector2(-28, -24);
-        angerFace = UI.Img(ap.transform, "face", Art.White, Art.Red, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(.5f, .5f), new Vector2(22, 0), new Vector2(18, 18)).rectTransform;
-        UI.Txt(ap.transform, "RAGE", 15, new Color(1, 1, 1, .75f), TextAnchor.MiddleLeft, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(130, 12), new Vector2(200, 20), FontStyle.Bold);
-        var abg = UI.Img(ap.transform, "bar", Art.Panel(8), new Color(1, 1, 1, .12f), new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(44, -12), new Vector2(236, 16), true);
+        // small pause, tucked top-left with margin
+        UI.Btn(hr, "II", new Color(.2f, .2f, .22f, .45f), new Vector2(0, 1), new Vector2(48, -38), new Vector2(44, 44), Pause, 20);
+        // Rage bar + "Rage" on one row (concept 1). Txt uses a centre pivot.
+        var abg = UI.Img(hr, "ragebg", Art.Panel(6), new Color(1, 1, 1, .12f), new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(86, -32), new Vector2(170, 16), true);
         angerFill = UI.Img(abg.transform, "fill", Art.White, Art.Red, Vector2.zero, Vector2.one, new Vector2(0, .5f), Vector2.zero, Vector2.zero);
         angerFill.type = Image.Type.Filled; angerFill.fillMethod = Image.FillMethod.Horizontal;
-        var np = UI.Panel(hr, "next", chip, new Vector2(1, 1), Vector2.zero, new Vector2(300, 48)); np.rectTransform.pivot = new Vector2(1, 1); np.rectTransform.anchoredPosition = new Vector2(-28, -96);
-        nextIcon = UI.Img(np.transform, "icon", Art.White, Color.white, new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(.5f, .5f), new Vector2(30, 0), new Vector2(36, 36));
-        nextT = UI.Txt(np.transform, "", 20, Color.white, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(30, 0), new Vector2(-70, 0), FontStyle.Bold);
-        var sb = UI.Btn(hr, "SNEAK", greyBtn, new Vector2(0, 0), new Vector2(28 + 90, 24 + 38), new Vector2(180, 72), ToggleSneak, 24);
+        UI.Txt(hr, "Rage", 22, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(310, -40), new Vector2(90, 28), FontStyle.Bold);
+        timerT = UI.Txt(hr, "0:00", 22, new Color(1, 1, 1, .85f), TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(130, -72), new Vector2(90, 26), FontStyle.Bold);
+        pranksT = UI.Txt(hr, "", 20, new Color(1, 1, 1, .85f), TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(360, -72), new Vector2(280, 26), FontStyle.Bold);
+        nextT = UI.Txt(hr, "", 20, new Color(1, 1, 1, .7f), TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(220, -98), new Vector2(280, 24), FontStyle.Bold);
+        episodeT = UI.Txt(hr, "Episode 1", 24, Color.white, TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-150, -40), new Vector2(220, 32), FontStyle.Bold);
+        ratingT = UI.Txt(hr, "Rating 0%", 24, Color.white, TextAnchor.MiddleRight, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-150, 36), new Vector2(220, 32), FontStyle.Bold);
+        // leftover refs (hidden)
+        ratingFill = angerFill; onAirDot = angerFill; nextIcon = angerFill; angerFace = angerFill.rectTransform;
+        var sb = UI.Btn(hr, "SNEAK", new Color(.18f, .18f, .2f, .55f), new Vector2(0, 0), new Vector2(70, 36), new Vector2(130, 48), ToggleSneak, 20);
         sneakImg = sb.GetComponent<Image>(); sneakT = UI.Label(sb);
-        var inv = UI.Panel(hr, "inv", chip, new Vector2(.5f, 0), new Vector2(0, 24 + 38), new Vector2(6 * 74 + 20, 84)); inv.rectTransform.pivot = new Vector2(.5f, .5f);
+        var inv = UI.Panel(hr, "inv", new Color(.12f, .12f, .14f, .4f), new Vector2(.5f, 0), new Vector2(0, 36), new Vector2(6 * 52 + 16, 58), 14);
         for (int i = 0; i < 6; i++)
         {
-            var sl = UI.Img(inv.transform, "slot", Art.Panel(12), new Color(1, 1, 1, .18f), new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(.5f, .5f), new Vector2(47 + i * 74, 0), new Vector2(64, 64), true);
+            var sl = UI.Img(inv.transform, "slot", Art.Panel(10), new Color(1, 1, 1, .14f), new Vector2(0, .5f), new Vector2(0, .5f), new Vector2(.5f, .5f), new Vector2(34 + i * 52, 0), new Vector2(44, 44), true);
             invSlots.Add(sl);
-            var ii = UI.Img(sl.transform, "icon", Art.White, Color.white, new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(52, 52)); invIcons.Add(ii);
+            var ii = UI.Img(sl.transform, "icon", Art.White, Color.white, new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(36, 36)); invIcons.Add(ii);
         }
-        UI.Txt(inv.transform, "ITEMS", 13, new Color(1, 1, 1, .45f), TextAnchor.MiddleCenter, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, 10), new Vector2(100, 20), FontStyle.Bold);
-        toastBg = UI.Panel(hr, "toast", new Color(0, 0, 0, 0), new Vector2(.5f, 1), new Vector2(0, -170), new Vector2(700, 48), 16); toastRT = toastBg.rectTransform;
-        toastT = UI.Txt(toastBg.transform, "", 20, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-20, 0), FontStyle.Bold);
+        toastBg = UI.Panel(hr, "toast", new Color(0, 0, 0, 0), new Vector2(.5f, 1), new Vector2(0, -130), new Vector2(800, 40), 8); toastRT = toastBg.rectTransform;
+        toastT = UI.Txt(toastBg.transform, "", 22, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, FontStyle.Bold);
+        edgeHint = UI.Txt(hr, "", 22, Color.white, TextAnchor.MiddleCenter, new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(200, 32), FontStyle.Bold);
+        edgeHint.gameObject.SetActive(false);
 
         // ---------------- PAUSE
         pauseRoot = UI.Full(C, "pause").gameObject;

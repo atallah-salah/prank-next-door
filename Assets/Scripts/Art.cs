@@ -16,13 +16,13 @@ public static class Art
     static Color H(string h) => Paint.Hex(h);
 
     // ---------------------------------------------------------------- palette (keep legacy names so Game/World keep compiling; they now map to the stick-man palette)
-    public static readonly Color Ink = H("0e0e10"), Cream = H("f4f4f4"), Red = H("e02020"), Orange = H("e02020"), Yellow = H("f4f4f4"),
+    public static readonly Color Ink = H("141416"), Cream = H("f4f4f4"), Red = H("e02020"), Orange = H("e02020"), Yellow = H("f4f4f4"),
         Green = H("e02020"), Teal = H("5a5a5e"), Blue = H("3a3a3e"), Purple = H("3a3a3e"), Pink = H("e02020"), Wood = H("5a5a5e"), WoodDk = H("3a3a3e"),
         Steel = H("6e6e74"), Skin = H("f4f4f4"), Skin2 = H("f4f4f4"), OnAir = H("e02020"),
-        Char = H("0e0e10"), Grey = H("5a5a5e"), GreyLt = H("6e6e74"), GreyDk = H("3a3a3e"), Win = H("1a2744"), Stick = H("f4f4f4"),
+        Char = H("141416"), Grey = H("5a5a5e"), GreyLt = H("6e6e74"), GreyDk = H("3a3a3e"), Win = H("152038"), Stick = H("f4f4f4"),
         Sea = H("14343c"), ManorTint = H("121018");
     public static readonly Color[] SeasonCol = { H("3a3a3e"), H("2a3a3c"), H("32283a") };
-    public static readonly Color[] SeasonDark = { H("0e0e10"), H("0c1012"), H("100e14") };
+    public static readonly Color[] SeasonDark = { H("141416"), H("121618"), H("16141a") };
 
     public class U
     {
@@ -228,33 +228,29 @@ public static class Art
     public static Sprite Room(int season, string style, string key)
     {
         if (Paint.Has(key)) return Paint.Get(key);
-        float w = RoomW, h = FloorH - Slab; var u = new U(w, h, 0); u.p = new Paint(Mathf.CeilToInt(w * 40), Mathf.CeilToInt(h * 40)); u.k = 40; u.ox = u.oy = 0;
-        var p = u.p; int W = p.W, Hh = p.H; float fl = 10;
+        float w = RoomW, h = FloorH; var u = new U(w, h, 0); u.p = new Paint(Mathf.CeilToInt(w * 40), Mathf.CeilToInt(h * 40)); u.k = 40; u.ox = u.oy = 0;
+        var p = u.p; int W = p.W, Hh = p.H;
         bool outdoor = style == "beach" || style == "pool" || style == "balcony";
-        Color wall = season == 1 ? H("12161a") : season == 2 ? H("141218") : H("161618");
+        // No wall fill and no floor slab — the world draws a thin floor line on near-black.
         if (!outdoor)
         {
-            p.Rect(0, 0, W, Hh, wall);
-            // one dark-blue 4-pane window, slightly off-centre
-            float wx = W * .55f, wy = Hh * .42f, ww = 52, wh = 48;
-            p.Rect(wx - 3, wy - 3, ww + 6, wh + 6, Grey, 2);
-            p.Rect(wx, wy, ww, wh, Win, 1);
-            p.Rect(wx + ww / 2 - 2, wy, 4, wh, Grey);
-            p.Rect(wx, wy + wh / 2 - 2, ww, 4, Grey);
-            // faint skyline in the glass
-            for (int i = 0; i < 5; i++) p.Rect(wx + 4 + i * 9, wy + 4, 7, 8 + (i * 3) % 10, Paint.A(H("0e1528"), .7f));
+            float ww = 78, wh = 72, wx = W * .58f, wy = Hh * .38f;
+            p.Rect(wx - 4, wy - 4, ww + 8, wh + 8, Grey, 2);          // grey frame
+            p.Rect(wx, wy, ww, wh, Win, 1);                           // navy glass
+            p.Rect(wx + ww / 2 - 2.5f, wy, 5, wh, Grey);
+            p.Rect(wx, wy + wh / 2 - 2.5f, ww, 5, Grey);
+            for (int i = 0; i < 5; i++) p.Rect(wx + 6 + i * 13, wy + 6, 10, 10 + (i * 5) % 16, Paint.A(H("0e1528"), .65f));
         }
         else if (style == "balcony")
         {
-            for (int x = 8; x < W; x += 22) p.Rect(x, fl, 4, 28, Grey);
-            p.Rect(0, fl + 26, W, 5, Grey, 2);
+            for (int x = 8; x < W; x += 22) p.Rect(x, 8, 4, 36, Grey);
+            p.Rect(0, 40, W, 5, Grey, 2);
         }
         else if (style == "pool")
         {
-            p.Rect(8, fl, 5, Hh - fl - 24, Grey);
-            p.Rect(W - 14, fl, 5, Hh - fl - 24, Grey);
+            p.Rect(8, 8, 5, Hh - 40, Grey);
+            p.Rect(W - 14, 8, 5, Hh - 40, Grey);
         }
-        p.Rect(0, 0, W, fl, Grey);
         return p.Done(key, Vector2.zero, 40);
     }
 
