@@ -116,7 +116,7 @@ public class Game : MonoBehaviour
         introStats.text = "Pranks needed: " + cur.min + " of " + cur.pranks.Count + "     Time: " + Clock(cur.time);
         Fade();
     }
-    void BeginPlay() { Clear(); st = St.Play; hudRoot.SetActive(true); shownRating = 0; Toast(curIdx == 0 ? "Tap the floor to walk. Tap furniture to use it. Icons show what you can do." : "ACTION! We're live.", 4); Sfx.Play("door"); }
+    void BeginPlay() { Clear(); st = St.Play; hudRoot.SetActive(true); shownRating = 0; Toast(curIdx == 0 ? "Tap the floor to walk. Tap furniture to use it." : "ACTION! We're live.", 2.0f); Sfx.Play("door"); }
     void Pause() { if (st != St.Play) return; st = St.Pause; pauseRoot.SetActive(true); Time.timeScale = 0; }
     void Resume() { pauseRoot.SetActive(false); st = St.Play; Time.timeScale = 1; }
     void ToggleSneak() { if (W == null) return; W.sneak = !W.sneak; sneakImg.color = W.sneak ? new Color(.88f, .12f, .12f, .85f) : new Color(.18f, .18f, .2f, .55f); sneakT.color = Color.white; sneakT.text = W.sneak ? "SNEAKING" : "SNEAK"; }
@@ -195,7 +195,7 @@ public class Game : MonoBehaviour
         float aspect = (float)Screen.width / Mathf.Max(1, Screen.height);
         bool play = st == St.Play || st == St.Pause || st == St.Intro || st == St.Result;
         // ~1.7 rooms wide so a stick figure is ~35–45% of screen height.
-        float viewW = play ? Art.RoomW * 1.7f : Mathf.Max(W.width + 1.5f, Art.RoomW * 3f);
+        float viewW = play ? Art.RoomW * 1.8f : Mathf.Max(W.width + 1.5f, Art.RoomW * 3f);
         float size = viewW / (2f * Mathf.Max(.5f, aspect));
         Vector2 focus = W.pl != null ? W.pl.pos : W.nb.pos;
         if (st == St.Intro && W.nb != null) focus = Vector2.Lerp(focus, W.nb.pos, .35f);
@@ -287,8 +287,10 @@ public class Game : MonoBehaviour
         {
             p = new Pop(); p.sh = MkTM(-1); p.t = MkTM(0); pops.Add(p);
         }
-        p.t.text = p.sh.text = s; p.t.color = c; p.life = 2.0f; p.v = new Vector3(0, 1.15f, 0);
-        float cs = s.Contains("COMBO") ? .10f : .07f; p.t.characterSize = p.sh.characterSize = cs;
+        if (s.Contains("COMBO"))
+            foreach (var q in pops) if (q != p && q.life > 0) { q.life = 0; q.t.gameObject.SetActive(false); q.sh.gameObject.SetActive(false); }
+        p.t.text = p.sh.text = s; p.t.color = c; p.life = 1.7f; p.v = new Vector3(0, .4f, 0);
+        float cs = s.Contains("COMBO") ? .07f : .05f; p.t.characterSize = p.sh.characterSize = cs;
         p.t.transform.position = new Vector3(at.x, at.y, 0); p.sh.transform.position = p.t.transform.position + new Vector3(.05f, -.05f, 0);
         p.t.gameObject.SetActive(true); p.sh.gameObject.SetActive(true);
     }
@@ -304,7 +306,7 @@ public class Game : MonoBehaviour
             if (p.life <= 0) continue; p.life -= dt;
             if (p.life <= 0) { p.t.gameObject.SetActive(false); p.sh.gameObject.SetActive(false); continue; }
             p.t.transform.position += p.v * dt * .6f; p.sh.transform.position = p.t.transform.position + new Vector3(.05f, -.05f, 0);
-            float age = 2.0f - p.life; float sc = Mathf.Min(1, age * 8) * (1 + Mathf.Max(0, .15f - age) * 3);
+            float age = 1.7f - p.life; float sc = Mathf.Min(1, age * 8) * (1 + Mathf.Max(0, .15f - age) * 3);
             p.t.transform.localScale = p.sh.transform.localScale = Vector3.one * sc;
             float a = Mathf.Clamp01(p.life * 3); var c = p.t.color; c.a = a; p.t.color = c; p.sh.color = new Color(.1f, .05f, .12f, .8f * a);
         }
@@ -407,8 +409,8 @@ public class Game : MonoBehaviour
             invSlots.Add(sl);
             var ii = UI.Img(sl.transform, "icon", Art.White, Color.white, new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(36, 36)); invIcons.Add(ii);
         }
-        toastBg = UI.Panel(hr, "toast", new Color(0, 0, 0, 0), new Vector2(.5f, 1), new Vector2(0, -130), new Vector2(800, 40), 8); toastRT = toastBg.rectTransform;
-        toastT = UI.Txt(toastBg.transform, "", 22, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, FontStyle.Bold);
+        toastBg = UI.Panel(hr, "toast", new Color(0, 0, 0, 0), new Vector2(.5f, 0), new Vector2(0, 108), new Vector2(680, 30), 8); toastRT = toastBg.rectTransform;
+        toastT = UI.Txt(toastBg.transform, "", 16, new Color(1, 1, 1, .88f), TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         edgeHint = UI.Txt(hr, "", 22, Color.white, TextAnchor.MiddleCenter, new Vector2(.5f, .5f), new Vector2(.5f, .5f), Vector2.zero, new Vector2(200, 32), FontStyle.Bold);
         edgeHint.gameObject.SetActive(false);
 

@@ -154,16 +154,15 @@ public class World
 
     void AddProp(PropDef pd)
     {
-        var p = new Prop { d = pd, art = Art.Prop(pd.kind) };
+        var src = Art.Prop(pd.kind);
+        var p = new Prop { d = pd, art = new Art.PropArt { sprite = src.sprite, w = src.w * Art.PropS, h = src.h * Art.PropS, y = src.y * Art.PropS } };
         p.tr = new GameObject("prop_" + pd.id).transform; p.tr.SetParent(root);
-        const float PropS = 1.32f;
-        p.art.w *= PropS; p.art.h *= PropS; p.art.y *= PropS;
         p.tr.position = new Vector3(pd.x, FloorY(pd.floor) + p.art.y);
-        p.sr = SR("spr", p.art.sprite, Color.white, pd.front ? 20 : 2, p.tr); p.sr.transform.localScale = Vector3.one * PropS; if (pd.flip) p.sr.flipX = true;
+        p.sr = SR("spr", p.art.sprite, Color.white, pd.front ? 20 : 2, p.tr); p.sr.transform.localScale = Vector3.one * Art.PropS; if (pd.flip) p.sr.flipX = true;
         p.icon = SR("icon", Icons.Get("hand"), Color.white, 40, p.tr); p.icon.transform.localScale = Vector3.one * .8f; p.icon.enabled = false;
         p.eyes = SR("eyes", Art.Player.head, Color.white, 21, p.tr); p.eyes.transform.localScale = Vector3.one * 1.15f; p.eyes.enabled = false;
         p.glow = SR("glow", Art.Glow, new Color(.88f, .12f, .12f, 0), 1, p.tr); p.glow.enabled = false;
-        p.bait = SR("bait", Art.White, Color.white, 22, p.tr); p.bait.enabled = false;
+        p.bait = SR("bait", Art.White, Color.white, 125, p.tr); p.bait.enabled = false;
         props.Add(p);
     }
     void AddPet(PetDef d)
@@ -382,11 +381,12 @@ public class World
     {
         if (ns == NS.Caught)
         {
-            caughtT += dt; nb.moving = false; nb.root.gameObject.SetActive(caughtT > 1.6f);
-            brawl.enabled = caughtT < 1.6f; foreach (Transform l in brawl.transform) l.gameObject.SetActive(brawl.enabled);
-            brawl.transform.position = nb.pos + new Vector2(0, 1.1f) + Random2(.08f); brawl.transform.localScale = new Vector3(2.8f + Mathf.Sin(caughtT * 31) * .25f, 2.3f + Mathf.Cos(caughtT * 27) * .2f, 1); brawl.transform.localRotation = Quaternion.Euler(0, 0, caughtT * 400);
-            if (UnityEngine.Random.value < dt * 14) Burst(nb.pos + new Vector2(nb.face * .4f, 1.2f), 1, Color.white, 2.5f, .5f, Art.Puff, .9f);
-            if (UnityEngine.Random.value < dt * 8) Burst(nb.pos + new Vector2(nb.face * .4f, 1.6f), 1, Art.Yellow, 3f, .5f, Art.Star, .35f);
+            caughtT += dt; nb.moving = false;
+            // No spinning starburst or leftover limb-segment "bones" — clean streaks were
+            // spawned in Caught(), and both figures stay visible under GOTCHA.
+            brawl.enabled = false; foreach (Transform l in brawl.transform) l.gameObject.SetActive(false);
+            if (pl != null) { pl.root.gameObject.SetActive(true); pl.moving = false; pl.path.Clear(); }
+            nb.root.gameObject.SetActive(true);
             if (caughtT > 1.8f && !over) Finish("caught");
             return;
         }
@@ -400,7 +400,7 @@ public class World
             {
                 if (sees) { if (sus <= 0) Sfx.Play("huh", .7f); sus += dt / .45f; lastSeen = pl.pos; }
                 else sus = Mathf.Max(0, sus - dt * 1.2f);
-                if (sus >= 1) { ns = NS.Chase; sus = 1; nb.pose = Pose.Stand; nb.pivot.localRotation = Quaternion.identity; Sfx.Play("spot"); slowmo?.Invoke(.35f); shake?.Invoke(.25f); popup?.Invoke(nb.pos + new Vector2(0, 2.8f), "HEY!", Color.white); CancelSetup(); }
+                if (sus >= 1) { ns = NS.Chase; sus = 1; nb.pose = Pose.Stand; nb.pivot.localRotation = Quaternion.identity; Sfx.Play("spot"); slowmo?.Invoke(.35f); shake?.Invoke(.25f); popup?.Invoke(new Vector2(nb.pos.x + nb.face * .85f, ActorTop(nb) + .22f), "HEY!", Color.white); CancelSetup(); }
             }
             else
             {
@@ -461,7 +461,7 @@ public class World
                 else if (nb.path.Count == 0 && hidden) { ns = NS.Search; nT = 3f; }
                 break;
             case NS.Search:
-                if (StepPath(nb, nb.speed, dt)) { nb.pose = Pose.Look; nT -= dt; nT2 -= dt; if (nT2 <= 0) { nT2 = .7f; nb.face = -nb.face; } if (nT <= 0) { sus = 0; popup?.Invoke(nb.pos + new Vector2(0, 2.6f), "Hmph.", Color.white); StartAct(); } }
+                if (StepPath(nb, nb.speed, dt)) { nb.pose = Pose.Look; nT -= dt; nT2 -= dt; if (nT2 <= 0) { nT2 = .7f; nb.face = -nb.face; } if (nT <= 0) { sus = 0; popup?.Invoke(new Vector2(nb.pos.x, ActorTop(nb) + .2f), "Hmph.", Color.white); StartAct(); } }
                 break;
         }
         // vision cone + thought bubble + marks
@@ -470,19 +470,21 @@ public class World
         if (showCone)
         {
             float roomEdge = nb.face > 0 ? (RoomOf(nb.pos) + 1) * Art.RoomW : RoomOf(nb.pos) * Art.RoomW; float len = Mathf.Max(.3f, Mathf.Abs(roomEdge - nb.pos.x));
-            float headY = StickMan.HipY * nb.scaleMul + StickMan.Body * nb.scaleMul + StickMan.HeadR * .2f * nb.scaleMul;
-            cone.transform.position = nb.pos + new Vector2(nb.face * .28f * nb.scaleMul, headY); cone.transform.localScale = new Vector3(nb.face * len / (256f / 48f) * 1.15f, 1.35f, 1);
+            float headY = StickMan.HipY * nb.scaleMul + StickMan.Body * nb.scaleMul + StickMan.HeadLift * nb.scaleMul;
+            cone.transform.position = nb.pos + new Vector2(nb.face * .28f * nb.scaleMul, headY); cone.transform.localScale = new Vector3(nb.face * len / (256f / 48f) * 1.15f, 1.2f, 1);
             cone.color = Color.Lerp(new Color(.88f, .12f, .12f, .22f), new Color(.88f, .12f, .12f, .7f), ns == NS.Chase ? 1 : sus);
         }
         string m = ns == NS.Chase ? "!" : sus > 0.05f ? "?" : ns == NS.Search ? "?" : ns == NS.Act && curAct.pose == Pose.Lie && curAct.blind ? "z" : "";
         markT.text = m; markT.color = m == "!" ? Art.Red : Color.white;
-        markT.transform.position = nb.pos + new Vector2(nb.face * .15f, 2.9f * nb.scaleMul + Mathf.Sin(Time.time * 6) * .06f + (nb.pose == Pose.Lie ? -.8f : 0));
-        markT.characterSize = m == "!" ? .13f : .07f + sus * .03f;
+        float markY = ActorTop(nb) + (m == "!" ? .28f : .10f) + Mathf.Sin(Time.time * 6) * .05f;
+        float markX = nb.pos.x + (m == "!" ? -nb.face * .15f - .35f : nb.face * .12f);
+        markT.transform.position = new Vector3(markX, markY, 0);
+        markT.characterSize = m == "!" ? .12f : .055f + sus * .02f;
         bool showBubble = ns == NS.Walk && !demo;
         bubble.enabled = bubbleIcon.enabled = showBubble;
         if (showBubble)
         {
-            bubble.transform.position = nb.pos + new Vector2(nb.face * -.9f, 2.9f); var art = curProp.art;
+            bubble.transform.position = nb.pos + new Vector2(nb.face * -.9f, ActorTop(nb) + .15f); var art = curProp.art;
             bubbleIcon.sprite = art.sprite; float s = .8f / Mathf.Max(art.w, art.h); bubbleIcon.transform.localScale = Vector3.one * s / .9f;
             bubbleIcon.transform.localPosition = new Vector3(.05f, .1f - art.h * s / .9f / 2f + .05f, 0);
         }
@@ -515,21 +517,21 @@ public class World
         shake?.Invoke(k.d.fx == Fx.Boom || k.d.fx == Fx.Fall ? .5f : .3f); slowmo?.Invoke(.25f);
         k.prop.wobble = 1;
         pranked?.Invoke(k.d, combo);
-        popup?.Invoke(pos + new Vector2(0, 3.3f), k.d.name.ToUpper() + "!", Color.white);
-        if (combo) popup?.Invoke(pos + new Vector2(0, 4.2f), "COMBO x" + combos + "\n+" + Levels.ComboBonus, Color.white);
-        Burst(pos + new Vector2(0, 1.3f), 12, Art.Red, 5f, .85f, Art.Impact, .85f, 0);
-        Burst(pos + new Vector2(.15f, 2.1f), 1, Art.Red, .4f, 1.1f, Art.Bang, .7f, 0);
+        if (combo) popup?.Invoke(pos + new Vector2(0, 1.85f), "COMBO x" + combos + "\n+" + Levels.ComboBonus, Color.white);
+        else popup?.Invoke(pos + new Vector2(0, 1.7f), k.d.name.ToUpper() + "!", Color.white);
+        ImpactStreaks(pos + new Vector2(0, .85f));
+        // Held red '!' next to the action, like concept 2.
+        HeldBang(pos + new Vector2(.55f, 1.15f));
     }
     static Color FxCol(Fx f) => Art.Red;
 
     void RageFx(float dt)
     {
         var fx = curPrank.d.fx; float t = rageTotal - nT;
-        if (t < .35f && UnityEngine.Random.value < dt * 18) Burst(nb.pos + new Vector2(0, 1.3f), 1, Art.Red, 2.2f, .4f, Art.Impact, .55f, 0);
         switch (fx)
         {
             case Fx.Slip: case Fx.Fall:
-                if (UnityEngine.Random.value < dt * 8) Burst(nb.pos + new Vector2(0, .9f), 1, Art.Red, 1.6f, .4f, Art.Bang, .25f, 0); break;
+                break;
             case Fx.Soak: case Fx.Freeze:
                 if (UnityEngine.Random.value < dt * 14) Burst(nb.pos + new Vector2(UnityEngine.Random.Range(-.5f, .5f), 2.3f), 1, Art.Red, .4f, .5f, Art.Drop, .16f, -7); break;
             case Fx.Burn: case Fx.Boom:
@@ -551,7 +553,7 @@ public class World
         if (pl != null) pl.root.gameObject.SetActive(false);
         nb.pos = new Vector2(pl.pos.x - nb.face * .3f, nb.pos.y);
         Sfx.Play("caught"); Sfx.Play("grumble", 1, 1.2f); shake?.Invoke(.6f); slowmo?.Invoke(.5f);
-        popup?.Invoke(nb.pos + new Vector2(0, 3.6f), "GOTCHA!", Art.Red);
+        popup?.Invoke(new Vector2(nb.pos.x, ActorTop(nb) + .35f), "GOTCHA!", Art.Red); ImpactStreaks(nb.pos + new Vector2(0, .9f)); HeldBang(nb.pos + new Vector2(.45f, 1.35f));
     }
 
     void Finish(string r)
@@ -591,7 +593,7 @@ public class World
         foreach (var p in props)
         {
             p.lureCd -= dt;
-            if (p.wobble > 0) { p.wobble -= dt; float w = Mathf.Sin(p.wobble * 24) * p.wobble * .08f; p.sr.transform.localScale = new Vector3(1 + w, 1 - w, 1); } else p.sr.transform.localScale = Vector3.one;
+            if (p.wobble > 0) { p.wobble -= dt; float w = Mathf.Sin(p.wobble * 24) * p.wobble * .08f; p.sr.transform.localScale = new Vector3(Art.PropS * (1 + w), Art.PropS * (1 - w), 1); } else p.sr.transform.localScale = Vector3.one * Art.PropS;
             if (p.eyes.enabled) p.eyes.transform.localPosition = new Vector3(0, p.art.h * .62f, 0);
             bool armed = p.prank != null && p.prank.armed;
             bool hideGlow = p.d.hide && (ns == NS.Chase || (hidden && hideProp == p));
@@ -600,10 +602,13 @@ public class World
                 p.glow.enabled = armed || hideGlow;
                 if (p.glow.enabled)
                 {
-                    float pulse = .4f + Mathf.Sin(t * 5) * .12f;
-                    p.glow.color = new Color(.88f, .12f, .12f, hideGlow ? pulse : .5f);
-                    p.glow.transform.localPosition = new Vector3(0, p.d.kind == "rug" ? .15f : p.art.h * .4f, 0);
-                    float gs = hideGlow ? Mathf.Max(p.art.w, p.art.h) * 1.15f : 1.15f;
+                    float pulse = .45f + Mathf.Sin(t * 5) * .12f;
+                    p.glow.color = new Color(.88f, .12f, .12f, hideGlow ? pulse : .55f);
+                    float gy = p.d.kind == "rug" ? .16f : (p.prank != null && p.prank.d.item != null ? SeatY(p) : p.art.h * .4f);
+                    float gx = hideGlow || p.d.kind == "rug" ? 0 : (p.prank != null && p.prank.d.item != null ? .35f : 0);
+                    p.glow.transform.localPosition = new Vector3(gx, hideGlow ? p.art.h * .5f : gy, 0);
+                    if (!hideGlow && p.prank != null && p.prank.d.item != null) p.glow.sortingOrder = 124;
+                    float gs = hideGlow ? Mathf.Max(p.art.w, p.art.h) * 1.12f : .95f;
                     p.glow.transform.localScale = Vector3.one * gs;
                 }
             }
@@ -614,14 +619,14 @@ public class World
                 if (showBait)
                 {
                     p.bait.sprite = Art.Item(p.prank.d.item);
-                    p.bait.transform.localPosition = new Vector3(0, p.d.kind == "rug" ? .18f : p.art.h * .42f, 0);
-                    p.bait.transform.localScale = Vector3.one * 1.05f;
+                    p.bait.transform.localPosition = new Vector3(p.d.kind == "rug" ? 0 : .35f, p.d.kind == "rug" ? .20f : SeatY(p), 0);
+                    p.bait.transform.localScale = Vector3.one * .95f;
                 }
             }
             string ic = null; Color col = Color.white;
             if (demo) ic = null;
             else if (p.d.exit) ic = pranksDone >= def.min ? "exit" : "exitno";
-            else if (armed) ic = "armed";
+            else if (armed) ic = (p.prank.d.item != null) ? null : "armed";
             else if (p.prank != null && !p.prank.done) { ic = p.prank.d.item == null || inventory.Contains(p.prank.d.item) ? "wrench" : "need"; }
             else if (p.d.gives != null && !p.taken) ic = "give";
             else if (p.d.lure) ic = "lure";
@@ -650,10 +655,28 @@ public class World
         var fx = rage && curPrank != null ? curPrank.d.fx : Fx.Rage;
         float rageT = rage ? (rageTotal - nT) : 0;
         bool sneakNow = a == pl && sneak;
+        if ((a.pose == Pose.Sit || a.pose == Pose.Bath) && a == nb && curProp != null)
+            a.stick.seatY = Mathf.Clamp(SeatY(curProp) / Mathf.Max(.01f, a.scaleMul), .45f, 1.15f);
         a.stick.Tick(dt, a.moving, sneakNow, chase, a.OnStairs(this), a.pose, rage, fx, rageT, a.face);
         // Lie: rotate the whole seamless figure onto the floor.
         if (!rage) { a.pivot.localRotation = Quaternion.identity; a.pivot.localPosition = Vector3.zero; }
         if (a == nb) a.stick.SetOrder(a.pose == Pose.Bath ? 15 : 110);
+    }
+
+    static float SeatY(Prop p)
+    {
+        if (p == null) return .7f;
+        if (p.d.kind == "rug") return .18f;
+        // Seat / cushion height is about half the furniture's visual back.
+        return Mathf.Clamp(p.art.h * .48f, .45f, 1.35f);
+    }
+    float ActorTop(Actor a)
+    {
+        if (a == null) return 2f;
+        if (a.pose == Pose.Lie) return a.pos.y + 1.05f * a.scaleMul;
+        if (a.pose == Pose.Sit || a.pose == Pose.Bath)
+            return a.pos.y + (a.stick.seatY + StickMan.Body + StickMan.HeadLift + StickMan.HeadR) * a.scaleMul;
+        return a.pos.y + StickMan.Height * a.scaleMul;
     }
 
     // --------------------------------------------------- particles
@@ -668,6 +691,34 @@ public class World
             p.life = p.max = life * UnityEngine.Random.Range(.7f, 1.2f); p.s0 = size; p.s1 = size * .4f; p.grav = grav; p.spin = UnityEngine.Random.Range(-200f, 200f);
             p.sr.transform.position = at;
         }
+    }
+    void ImpactStreaks(Vector2 at)
+    {
+        // Straight tapered red strokes radiating from the hit, no spin, no starburst sprites.
+        int n = 6;
+        for (int i = 0; i < n; i++)
+        {
+            float ang = 15f + i * (360f / n) + UnityEngine.Random.Range(-8f, 8f);
+            Part p = parts.Find(q => q.life <= 0);
+            if (p == null) { if (parts.Count > 260) return; p = new Part { sr = SR("p", Art.Streak, Art.Red, 150, fxRoot) }; parts.Add(p); }
+            p.sr.enabled = true; p.sr.sprite = Art.Streak; p.c = Art.Red;
+            float rad = ang * Mathf.Deg2Rad;
+            var dir = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
+            p.v = dir * UnityEngine.Random.Range(.08f, .18f);
+            p.life = p.max = UnityEngine.Random.Range(.65f, .9f); p.s0 = UnityEngine.Random.Range(.55f, .75f); p.s1 = p.s0 * .9f; p.grav = 0; p.spin = 0;
+            p.sr.transform.position = at + dir * .22f;
+            p.sr.transform.localRotation = Quaternion.Euler(0, 0, ang - 90f);
+            p.sr.transform.localScale = Vector3.one * p.s0;
+            p.sr.color = Art.Red;
+        }
+    }
+    void HeldBang(Vector2 at)
+    {
+        Part p = parts.Find(q => q.life <= 0);
+        if (p == null) { if (parts.Count > 260) return; p = new Part { sr = SR("p", Art.Bang, Art.Red, 160, fxRoot) }; parts.Add(p); }
+        p.sr.enabled = true; p.sr.sprite = Art.Bang; p.c = Art.Red;
+        p.v = Vector2.zero; p.life = p.max = 1.15f; p.s0 = .48f; p.s1 = .48f; p.grav = 0; p.spin = 0;
+        p.sr.transform.position = at; p.sr.transform.localRotation = Quaternion.identity; p.sr.color = Art.Red;
     }
     void UpdateParts(float dt)
     {

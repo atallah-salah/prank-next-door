@@ -5,6 +5,11 @@ using UnityEngine;
 // as one solid-coloured mesh of overlapping capsules with round caps so the
 // silhouette has no seams, outlines or "bone" gaps.
 //
+// Proportions match the approved concepts: the torso is a single stroke the same
+// thickness as the limbs; limb thickness is ~1/4–1/5 of the head diameter; the
+// head is a clean separate circle on a short neck. Neighbour is bigger by scale,
+// not by thickness.
+//
 // Motion references:
 // - Alan Becker, "Animating Walk Cycles": contact / passing / down / up poses,
 //   opposite arm swing, hip bob.
@@ -14,11 +19,16 @@ using UnityEngine;
 //   planted-foot contact, eased state changes, squash on land / anticipation on hits.
 public class StickMan : MonoBehaviour
 {
-    // Proportions, unscaled local units. Hip is a hair shorter than thigh+shin.
-    public const float HeadR = .32f, Thick = .10f, Body = .60f, BodyTh = .13f;
-    public const float UArm = .46f, FArm = .44f, ULeg = .54f, Shin = .54f;
+    // Unscaled local units. Thickness is a RADIUS; full stroke width = 2*Thick.
+    // Head diameter = 2*HeadR. 2*Thick ≈ Head diameter / 4.5.
+    public const float HeadR = .22f, Thick = .049f, Body = .58f, BodyTh = Thick;
+    public const float NeckLen = .09f, NeckGap = .03f;
+    public const float UArm = .44f, FArm = .42f, ULeg = .56f, Shin = .56f;
     public static float HipY => ULeg + Shin - .08f;
-    public static float Height => HipY + Body + HeadR * 1.7f;
+    public static float HeadLift => NeckLen + NeckGap + HeadR;          // neck joint -> head centre
+    public static float Height => HipY + Body + HeadLift + HeadR;       // feet to crown
+
+    public float seatY = .62f;
 
     Mesh mesh;
     MeshRenderer mr;
@@ -88,23 +98,30 @@ public class StickMan : MonoBehaviour
         Rebuild();
     }
 
+    // Spine: thin torso, short neck, head centre past a small gap so the circle
+    // reads as a separate shape rather than melting into the body.
+    void Spine(Vector2 hipPos, float bodyTilt, float headTilt)
+    {
+        hip = hipPos;
+        neck = hip + Rot(V(0, Body), bodyTilt);
+        head = neck + Rot(V(0, HeadLift), headTilt);
+        sh = neck + V(0, -.02f);
+    }
+
     // ------------------------------------------------------------------ gaits
     void Idle(float dt)
     {
         EaseLean(dt, 0, 8);
-        float b = Mathf.Sin(breath * 2.2f) * .03f;
-        hip = new Vector2(0, HipY + b);
-        neck = hip + V(0, Body);
-        head = neck + V(0, HeadR * 1.05f);
-        float stance = .22f;
+        float b = Mathf.Sin(breath * 2.2f) * .025f;
+        Spine(new Vector2(0, HipY + b), 0, 0);
+        float stance = .20f;
         ftF = new Vector2(stance, 0); ftB = new Vector2(-stance, 0);
-        knF = IK(hip + V(.07f, 0), ftF, ULeg, Shin, 1);
-        knB = IK(hip + V(-.07f, 0), ftB, ULeg, Shin, 1);
-        sh = neck + V(0, -.02f);
-        elF = FK(sh + V(.08f, 0), 10f, 14f);
-        hdF = FK(elF, 8f, 10f, FArm);
-        elB = FK(sh + V(-.08f, 0), -8f, 14f);
-        hdB = FK(elB, -8f, 10f, FArm);
+        knF = IK(hip + V(.06f, 0), ftF, ULeg, Shin, 1);
+        knB = IK(hip + V(-.06f, 0), ftB, ULeg, Shin, 1);
+        elF = FK(ArmRoot(1), 8f, 12f);
+        hdF = FK(elF, 6f, 8f, FArm);
+        elB = FK(ArmRoot(-1), -8f, 12f);
+        hdB = FK(elB, -6f, 8f, FArm);
         squashY = Mathf.Lerp(squashY, 1, 1 - Mathf.Exp(-dt * 10));
         squashX = Mathf.Lerp(squashX, 1, 1 - Mathf.Exp(-dt * 10));
     }
@@ -115,37 +132,34 @@ public class StickMan : MonoBehaviour
         float cadence = Mathf.Lerp(1.7f, 2.6f, gait);
         if (sneak) cadence = 2.2f;
         phase = Mathf.Repeat(phase + dt * cadence, 1f);
-        float stride = sneak ? .30f : Mathf.Lerp(.46f, .62f, gait);
-        float lift = sneak ? .18f : Mathf.Lerp(.22f, .38f, gait);
+        float stride = sneak ? .28f : Mathf.Lerp(.44f, .60f, gait);
+        float lift = sneak ? .16f : Mathf.Lerp(.20f, .36f, gait);
         float duty = sneak ? .58f : Mathf.Lerp(.62f, .40f, gait);
-        float bobAmp = sneak ? .03f : Mathf.Lerp(.05f, .12f, gait);
+        float bobAmp = sneak ? .025f : Mathf.Lerp(.045f, .11f, gait);
         // Alan Becker: hip lowest just after contact, highest after passing.
         float bob = -Mathf.Abs(Mathf.Sin(phase * Mathf.PI * 2f)) * bobAmp;
-        float tip = sneak ? .07f : 0f; // tiptoe: whole figure slightly up
-        float wantLean = sneak ? 10f : Mathf.Lerp(4f, 16f, gait);
+        float tip = sneak ? .06f : 0f;
+        float wantLean = sneak ? 10f : Mathf.Lerp(5f, 18f, gait);
         EaseLean(dt, wantLean, 10);
 
-        hip = new Vector2(lean * .004f, HipY + bob + tip);
-        neck = hip + Rot(V(0, Body), -lean * .35f);
-        head = neck + Rot(V(0, HeadR * 1.05f), -lean * .2f);
-        sh = neck + V(0, -.04f);
+        Spine(new Vector2(lean * .004f, HipY + bob + tip), -lean * .35f, -lean * .2f);
 
-        Foot(phase, stride, lift, duty, tip, out ftF, out var swF);
-        Foot(phase + .5f, stride, lift, duty, tip, out ftB, out var swB);
-        knF = IK(hip + V(.07f, 0), ftF, ULeg, Shin, 1);
-        knB = IK(hip + V(-.07f, 0), ftB, ULeg, Shin, 1);
+        Foot(phase, stride, lift, duty, tip, out ftF, out _);
+        Foot(phase + .5f, stride, lift, duty, tip, out ftB, out _);
+        knF = IK(hip + V(.06f, 0), ftF, ULeg, Shin, 1);
+        knB = IK(hip + V(-.06f, 0), ftB, ULeg, Shin, 1);
 
         // Arms swing opposite the same-side leg (Alan Becker / classical walk).
-        // Elbow bends more on the forward swing so it isn't a rigid pendulum.
-        float armSwing = sneak ? 12f : Mathf.Lerp(26f, 40f, gait);
-        float aF = -Mathf.Sin(phase * Mathf.PI * 2f) * armSwing;         // opposite to front leg
+        // Wider swing so the arm silhouette reads clear of the thin torso.
+        float armSwing = sneak ? 12f : Mathf.Lerp(32f, 48f, gait);
+        float aF = -Mathf.Sin(phase * Mathf.PI * 2f) * armSwing;
         float aB = Mathf.Sin(phase * Mathf.PI * 2f) * armSwing;
-        float flexF = sneak ? 40f : (18f + Mathf.Max(0, -Mathf.Sin(phase * Mathf.PI * 2f)) * 28f);
-        float flexB = sneak ? 40f : (18f + Mathf.Max(0, Mathf.Sin(phase * Mathf.PI * 2f)) * 28f);
+        float flexF = sneak ? 40f : (16f + Mathf.Max(0, -Mathf.Sin(phase * Mathf.PI * 2f)) * 30f);
+        float flexB = sneak ? 40f : (16f + Mathf.Max(0, Mathf.Sin(phase * Mathf.PI * 2f)) * 30f);
         if (sneak) { aF = 50; aB = 46; }
-        elF = FK(sh + V(.05f, 0), aF, flexF * .15f);
+        elF = FK(ArmRoot(1), aF, flexF * .15f);
         hdF = FK(elF, aF, flexF, FArm);
-        elB = FK(sh + V(-.05f, 0), aB, flexB * .15f);
+        elB = FK(ArmRoot(-1), aB, flexB * .15f);
         hdB = FK(elB, aB, flexB, FArm);
         squashY = 1; squashX = 1;
     }
@@ -155,72 +169,64 @@ public class StickMan : MonoBehaviour
         phase = Mathf.Repeat(phase + dt * 2.2f, 1f);
         EaseLean(dt, 6, 8);
         float sw = Mathf.Sin(phase * Mathf.PI * 2f);
-        hip = new Vector2(0, HipY + Mathf.Abs(sw) * .04f);
-        neck = hip + V(0, Body); head = neck + V(0, HeadR * 1.05f); sh = neck + V(0, -.04f);
+        Spine(new Vector2(0, HipY + Mathf.Abs(sw) * .04f), 0, 0);
         ftF = new Vector2(.12f, Mathf.Max(0, sw) * .35f);
         ftB = new Vector2(-.12f, Mathf.Max(0, -sw) * .35f);
         knF = IK(hip + V(.04f, 0), ftF, ULeg, Shin, 1);
         knB = IK(hip + V(-.04f, 0), ftB, ULeg, Shin, 1);
-        elF = FK(sh, 40 + sw * 30, 30); hdF = FK(elF, 40 + sw * 30, 40, FArm);
-        elB = FK(sh, 40 - sw * 30, 30); hdB = FK(elB, 40 - sw * 30, 40, FArm);
+        elF = FK(ArmRoot(1), 40 + sw * 30, 30); hdF = FK(elF, 40 + sw * 30, 40, FArm);
+        elB = FK(ArmRoot(-1), 40 - sw * 30, 30); hdB = FK(elB, 40 - sw * 30, 40, FArm);
     }
 
     void Sit(float dt, bool bath)
     {
         EaseLean(dt, bath ? -2 : -4, 8);
-        float seat = bath ? .50f : .58f;
-        hip = new Vector2(bath ? .10f : .16f, seat);
-        neck = hip + Rot(V(0, Body), 6);
-        head = neck + V(0, HeadR * 1.05f);
-        sh = neck + V(0, -.02f);
+        float seat = bath ? Mathf.Min(seatY, .62f) : seatY;
+        Spine(new Vector2(bath ? .10f : .16f, seat), 6, 2);
         // Forced L-pose so thighs read as horizontal and shins as vertical.
-        knF = new Vector2(hip.x + .52f, hip.y);
-        ftF = new Vector2(knF.x + .04f, 0);
-        knB = new Vector2(hip.x + .36f, hip.y - .02f);
+        knF = new Vector2(hip.x + ULeg * .95f, hip.y);
+        ftF = new Vector2(knF.x + .02f, 0);
+        knB = new Vector2(hip.x + ULeg * .75f, hip.y - .02f);
         ftB = new Vector2(knB.x - .02f, 0);
         if (bath)
         {
-            elF = FK(sh, 70, 16); hdF = FK(elF, 85, 8, FArm);
-            elB = FK(sh, 65, 16); hdB = FK(elB, 80, 8, FArm);
+            elF = FK(ArmRoot(1), 70, 16); hdF = FK(elF, 85, 8, FArm);
+            elB = FK(ArmRoot(-1), 65, 16); hdB = FK(elB, 80, 8, FArm);
         }
         else
         {
-            elF = FK(sh, 20, 50); hdF = new Vector2(hip.x + .28f, hip.y + .02f);
-            elB = IK(sh + V(-.06f, 0), hdF + V(-.12f, 0), UArm, FArm, -1);
+            elF = FK(ArmRoot(1), 20, 50); hdF = new Vector2(hip.x + .24f, hip.y + .02f);
+            elB = IK(ArmRoot(-1), hdF + V(-.12f, 0), UArm, FArm, -1);
             hdB = hdF + V(-.12f, 0);
         }
     }
 
     void Lie(float dt)
     {
-        // Horizontal rest in local space (head to the -X side, like the approved split-view).
+        // Horizontal rest in local space (head to the -X side).
         EaseLean(dt, 0, 8);
-        hip = new Vector2(-.05f, .30f);
+        hip = new Vector2(-.05f, .26f);
         neck = hip + V(-Body, .02f);
-        head = neck + V(-HeadR * 1.05f, .06f);
+        head = neck + V(-HeadLift, .04f);
         sh = neck + V(.02f, 0);
-        knF = new Vector2(.40f, .38f); ftF = new Vector2(.86f, .26f);
-        knB = new Vector2(.36f, .20f); ftB = new Vector2(.82f, .14f);
-        elF = sh + V(.10f, .16f); hdF = elF + V(.28f, .04f);
-        elB = sh + V(.10f, -.14f); hdB = elB + V(.26f, -.08f);
+        knF = new Vector2(.42f, .34f); ftF = new Vector2(.90f, .24f);
+        knB = new Vector2(.38f, .16f); ftB = new Vector2(.86f, .12f);
+        elF = sh + V(.10f, .14f); hdF = elF + V(.26f, .04f);
+        elB = sh + V(.10f, -.12f); hdB = elB + V(.24f, -.08f);
     }
 
     void Reach(float dt, bool moving)
     {
         if (moving) Walk(dt, 0, false);
         EaseLean(dt, 14, 10);
-        hip = new Vector2(.04f, HipY - .04f);
-        neck = hip + Rot(V(0, Body), -12);
-        head = neck + Rot(V(0, HeadR * 1.05f), -8);
-        sh = neck + V(0, -.04f);
+        Spine(new Vector2(.04f, HipY - .04f), -12, -8);
         ftF = new Vector2(.22f, 0); ftB = new Vector2(-.18f, 0);
         knF = IK(hip, ftF, ULeg, Shin, 1);
         knB = IK(hip, ftB, ULeg, Shin, 1);
-        // Front arm reaches down-forward (IK-style target).
         var handT = sh + Rot(V(.55f, -.55f), 0);
-        elF = IK(sh, handT, UArm, FArm, -1);
+        elF = IK(ArmRoot(1), handT, UArm, FArm, -1);
         hdF = handT;
-        elB = FK(sh, -12, 20); hdB = FK(elB, -8, 16, FArm);
+        elB = FK(ArmRoot(-1), -12, 20); hdB = FK(elB, -8, 16, FArm);
     }
 
     void Look(float dt)
@@ -228,113 +234,107 @@ public class StickMan : MonoBehaviour
         EaseLean(dt, 4, 8);
         Idle(dt);
         float snap = Mathf.Sin(breath * 3f) > 0 ? 12f : -8f;
-        head = neck + Rot(V(0, HeadR * 1.05f), snap);
-        elF = FK(sh, 8, 14); hdF = FK(elF, 8, 10, FArm);
+        head = neck + Rot(V(0, HeadLift), snap);
+        elF = FK(ArmRoot(1), 8, 14); hdF = FK(elF, 8, 10, FArm);
     }
 
-    // Anticipation squash, then a held slapstick pose. Pivot may also be rotated by World.RageFx.
+    // Anticipation squash, then a held slapstick pose.
     void React(Fx fx, float t, float dt)
     {
         float ant = Mathf.Clamp01(t / .08f);
         if (t < .08f)
         {
-            // anticipation crouch
             squashY = Mathf.Lerp(1, .85f, ant); squashX = Mathf.Lerp(1, 1.12f, ant);
             Idle(0);
             hip.y -= .12f * ant;
             return;
         }
-        float k = Mathf.Clamp01((t - .08f) / .12f);
+        float k = Mathf.Clamp01((t - .08f) / .14f);
         squashY = Mathf.Lerp(squashY, fx == Fx.Sticky ? 1.12f : 1f, 1 - Mathf.Exp(-dt * 8));
         squashX = Mathf.Lerp(squashX, fx == Fx.Sticky ? .9f : 1f, 1 - Mathf.Exp(-dt * 8));
         switch (fx)
         {
             case Fx.Slip:
             case Fx.Fall:
-                // Legs in the air, arms out — matches the approved "whoopee / banana slip" pose.
-                hip = new Vector2(0, HipY + .2f * k);
-                neck = hip + Rot(V(0, Body), fx == Fx.Slip ? 20 : -15);
-                head = neck + V(0, HeadR);
+                // Concept 2: mid-air back-fall, legs fully off the ground, bent,
+                // head lower than the hips, arms flung.
+                hip = Vector2.Lerp(new Vector2(0, HipY), new Vector2(.08f, 1.22f), k);
+                neck = Vector2.Lerp(hip + V(0, Body), hip + V(-.42f, -.28f), k);
+                head = Vector2.Lerp(neck + V(0, HeadLift), neck + V(-.28f, -.28f), k);
                 sh = neck;
-                ftF = hip + V(.45f, .7f); ftB = hip + V(-.35f, .85f);
-                knF = IK(hip, ftF, ULeg, Shin, -1);
-                knB = IK(hip, ftB, ULeg, Shin, -1);
-                elF = FK(sh, -50, 10); hdF = FK(elF, -70, 10, FArm);
-                elB = FK(sh, 60, 10); hdB = FK(elB, 80, 10, FArm);
+                ftF = Vector2.Lerp(new Vector2(.22f, 0), hip + V(.62f, .72f), k);
+                ftB = Vector2.Lerp(new Vector2(-.22f, 0), hip + V(.18f, 1.00f), k);
+                knF = IK(hip + V(.05f, 0), ftF, ULeg, Shin, -1);
+                knB = IK(hip + V(-.05f, 0), ftB, ULeg, Shin, -1);
+                elF = FK(ArmRoot(1), Mathf.Lerp(8, -110, k), 16);
+                hdF = FK(elF, Mathf.Lerp(6, -140, k), 12, FArm);
+                elB = FK(ArmRoot(-1), Mathf.Lerp(-8, 95, k), 16);
+                hdB = FK(elB, Mathf.Lerp(-6, 125, k), 14, FArm);
                 break;
             case Fx.Freeze:
                 Stance();
                 hip.y = HipY - .02f;
-                elF = FK(sh, 80, 20); hdF = FK(elF, 90, 8, FArm);
-                elB = FK(sh, 75, 20); hdB = FK(elB, 85, 8, FArm);
+                elF = FK(ArmRoot(1), 80, 20); hdF = FK(elF, 90, 8, FArm);
+                elB = FK(ArmRoot(-1), 75, 20); hdB = FK(elB, 85, 8, FArm);
                 break;
             case Fx.Soak:
             case Fx.Gas:
-                hip = new Vector2(0, HipY - .06f);
-                neck = hip + Rot(V(0, Body), 8);
-                head = neck + V(0, HeadR);
-                sh = neck;
+                Spine(new Vector2(0, HipY - .06f), 8, 4);
                 ftF = new Vector2(.2f, 0); ftB = new Vector2(-.2f, 0);
                 knF = IK(hip, ftF, ULeg, Shin, 1); knB = IK(hip, ftB, ULeg, Shin, 1);
-                elF = FK(sh, 8, 50); hdF = FK(elF, 0, 40, FArm);
-                elB = FK(sh, -8, 50); hdB = FK(elB, 0, 40, FArm);
+                elF = FK(ArmRoot(1), 8, 50); hdF = FK(elF, 0, 40, FArm);
+                elB = FK(ArmRoot(-1), -8, 50); hdB = FK(elB, 0, 40, FArm);
                 break;
             case Fx.Scare:
             case Fx.Boom:
-                hip = new Vector2(0, HipY + .15f * Mathf.Clamp01(1 - t * 1.6f));
-                neck = hip + V(0, Body); head = neck + V(0, HeadR); sh = neck;
+                Spine(new Vector2(0, HipY + .15f * Mathf.Clamp01(1 - t * 1.6f)), 0, 0);
                 ftF = new Vector2(.25f, 0); ftB = new Vector2(-.22f, 0);
                 knF = IK(hip, ftF, ULeg, Shin, 1); knB = IK(hip, ftB, ULeg, Shin, 1);
-                elF = FK(sh, -80, 10); hdF = FK(elF, -100, 8, FArm);
-                elB = FK(sh, 80, 10); hdB = FK(elB, 100, 8, FArm);
+                elF = FK(ArmRoot(1), -80, 10); hdF = FK(elF, -100, 8, FArm);
+                elB = FK(ArmRoot(-1), 80, 10); hdB = FK(elB, 100, 8, FArm);
                 break;
             case Fx.Zap:
             case Fx.Itch:
                 Stance();
                 hip.x = ((int)(t * (fx == Fx.Zap ? 16 : 10)) % 2 == 0 ? .07f : -.07f);
-                elF = FK(sh, 70, 20); hdF = FK(elF, 90, 15, FArm);
-                elB = FK(sh, -20, 30); hdB = FK(elB, -10, 20, FArm);
+                elF = FK(ArmRoot(1), 70, 20); hdF = FK(elF, 90, 15, FArm);
+                elB = FK(ArmRoot(-1), -20, 30); hdB = FK(elB, -10, 20, FArm);
                 break;
             default:
                 Stance();
-                elF = FK(sh, 70, 20); hdF = FK(elF, 50, 20, FArm);
-                elB = FK(sh, 60, 20); hdB = FK(elB, 40, 20, FArm);
+                elF = FK(ArmRoot(1), 70, 20); hdF = FK(elF, 50, 20, FArm);
+                elB = FK(ArmRoot(-1), 60, 20); hdB = FK(elB, 40, 20, FArm);
                 break;
         }
     }
 
     void Stance()
     {
-        hip = new Vector2(0, HipY);
-        neck = hip + V(0, Body);
-        head = neck + V(0, HeadR * 1.05f);
-        sh = neck + V(0, -.04f);
+        Spine(new Vector2(0, HipY), 0, 0);
         ftF = new Vector2(.16f, 0); ftB = new Vector2(-.16f, 0);
         knF = IK(hip, ftF, ULeg, Shin, 1);
         knB = IK(hip, ftB, ULeg, Shin, 1);
-        elF = FK(sh, 6, 16); hdF = FK(elF, 6, 12, FArm);
-        elB = FK(sh, -6, 16); hdB = FK(elB, -6, 12, FArm);
+        elF = FK(ArmRoot(1), 6, 14); hdF = FK(elF, 6, 10, FArm);
+        elB = FK(ArmRoot(-1), -6, 14); hdB = FK(elB, -6, 10, FArm);
         lean = 0; squashX = squashY = 1;
     }
 
     void Foot(float ph, float stride, float lift, float duty, float tip, out Vector2 ft, out bool swing)
     {
         ph = Mathf.Repeat(ph, 1f);
-        // 0 = front contact, 0.5 = back contact. Duty is the planted fraction.
         float plant = duty;
-        // Linear plant (no ease mid-stride — avoids foot skating; Keyframe guide).
         float x, y;
         if (ph < plant)
         {
             swing = false;
-            float u = ph / plant;                 // 0..1 planted, sliding from front to back
+            float u = ph / plant;
             x = Mathf.Lerp(stride, -stride, u);
             y = tip;
         }
         else
         {
             swing = true;
-            float u = (ph - plant) / (1f - plant); // 0..1 swing, back to front
+            float u = (ph - plant) / (1f - plant);
             x = Mathf.Lerp(-stride, stride, u);
             y = tip + Mathf.Sin(u * Mathf.PI) * lift;
         }
@@ -342,8 +342,6 @@ public class StickMan : MonoBehaviour
     }
 
     // ------------------------------------------------------------------ IK / FK
-    // sign > 0 bends the joint toward +X in local space (knees forward when facing right,
-    // before the pivot's X flip). Elbows use the opposite sign so they fold back.
     static Vector2 IK(Vector2 root, Vector2 target, float l1, float l2, float sign)
     {
         Vector2 d = target - root;
@@ -361,10 +359,7 @@ public class StickMan : MonoBehaviour
     // Angles in degrees, 0 = straight down, positive = swing forward (+X).
     static Vector2 FK(Vector2 root, float downDeg, float flex, float len)
     {
-        float a = (270f + downDeg) * Mathf.Deg2Rad; // 270° is down in atan2 space? 
-        // 0° = +X, 90° = +Y, so straight down is -90° or 270°.
-        // "0 points straight down, positive swings forward": angle = -90 + downDeg.
-        a = (-90f + downDeg) * Mathf.Deg2Rad;
+        float a = (-90f + downDeg) * Mathf.Deg2Rad;
         return root + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * len;
     }
     static Vector2 FK(Vector2 root, float downDeg, float flex) => FK(root, downDeg, flex, UArm);
@@ -376,21 +371,28 @@ public class StickMan : MonoBehaviour
         return new Vector2(v.x * c - v.y * s, v.x * s + v.y * c);
     }
     void EaseLean(float dt, float target, float spd) { lean = Mathf.Lerp(lean, target, 1 - Mathf.Exp(-dt * spd)); }
+    Vector2 ArmRoot(int side) => sh + V(side * .06f, 0);
 
     // ------------------------------------------------------------------ mesh (overlapping capsules, one colour, round caps)
     void Rebuild()
     {
         verts.Clear(); tris.Clear(); cols.Clear();
         float th = Thick, hr = HeadR;
-        Vector2 hipB = hip + V(-.06f, 0), hipF = hip + V(.06f, 0);
-        // Legs first (behind), then torso, then arms, then the head on top.
+        Vector2 hipB = hip + V(-.055f, 0), hipF = hip + V(.055f, 0);
+        // Legs first (behind), then the thin torso, a short neck that stops
+        // before the head, the head circle, then the arms so a swinging arm
+        // reads as its own stroke.
         Capsule(hipB, knB, th); Capsule(knB, ftB, th);
         Capsule(hipF, knF, th); Capsule(knF, ftF, th);
         Capsule(hip, neck, BodyTh);
-        Capsule(neck, head, th * .7f); // smooth neck, thinner than the head
+        Vector2 neckEnd = neck;
+        Vector2 nd = head - neck;
+        if (nd.sqrMagnitude > 1e-6f) neckEnd = neck + nd.normalized * NeckLen;
+        else neckEnd = neck + V(0, NeckLen);
+        Capsule(neck, neckEnd, th);
         Circle(head, hr);
-        Capsule(sh, elB, th * .95f); Capsule(elB, hdB, th * .92f);
-        Capsule(sh, elF, th * .95f); Capsule(elF, hdF, th * .92f);
+        Capsule(ArmRoot(-1), elB, th); Capsule(elB, hdB, th);
+        Capsule(ArmRoot(1), elF, th); Capsule(elF, hdF, th);
 
         if (mesh == null) return;
         mesh.Clear();
@@ -408,7 +410,7 @@ public class StickMan : MonoBehaviour
         Quad(a + n, a - n, b - n, b + n);
         Circle(a, r); Circle(b, r);
     }
-    void Circle(Vector2 c, float r, int n = 14)
+    void Circle(Vector2 c, float r, int n = 16)
     {
         int i0 = verts.Count;
         Push(c);
@@ -428,7 +430,6 @@ public class StickMan : MonoBehaviour
     }
     void Push(Vector2 p)
     {
-        // Face is applied by the pivot's X scale; squash around the hip.
         float y = hip.y + (p.y - hip.y) * squashY;
         float x = hip.x + (p.x - hip.x) * squashX;
         verts.Add(new Vector3(x, y, 0));

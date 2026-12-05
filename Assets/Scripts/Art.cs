@@ -6,9 +6,9 @@ using UnityEngine;
 public static class Art
 {
     public const float PPU = 48f;
-    public const float RoomW = 7f, FloorH = 4.6f, Slab = .22f;
+    public const float RoomW = 7f, FloorH = 4.6f, Slab = .22f, PropS = 1.28f;
     // Stick-figure proportions (world units, unscaled). Neighbour is scaled up in World.
-    public const float StickBody = .58f, StickHeadR = .23f, StickUArm = .40f, StickFArm = .40f, StickULeg = .46f, StickShin = .50f, StickThick = .13f;
+    public const float StickBody = .58f, StickHeadR = .22f, StickUArm = .44f, StickFArm = .42f, StickULeg = .56f, StickShin = .56f, StickThick = .10f;
     public static float StickHip => StickULeg + StickShin;
 
     static Material _mat; public static Material Mat { get { if (_mat == null) _mat = new Material(Shader.Find("Sprites/Default")); return _mat; } }
@@ -188,7 +188,7 @@ public static class Art
             case "slime": u.Pg(r, .12f, .2f, 1.05f, .2f, .95f, .5f, .7f, .45f, .7f, .8f, .5f, .5f, .35f, .85f); break;
             default: u.C(.58f, .58f, .35f, r); break;
         }
-        return u.Done(key);
+        return u.Done(key, .5f, .5f);
     }
 
     public static Sprite Circle => P1("circle", p => p.Circle(32, 32, 30, Color.white), 64);
@@ -200,6 +200,17 @@ public static class Art
     public static Sprite Bubble => P1("bubble", p => { p.Rect(8, 16, 80, 64, Color.white, 14); p.Poly(Color.white, 36, 16, 52, 16, 40, 4); }, 96, 96);
     public static Sprite Ring => P1("ring", p => { p.Circle(64, 64, 58, Color.white); p.Circle(64, 64, 46, Color.clear); }, 128, 128);
     public static Sprite Bang => P1("bang", p => { p.Rect(26, 40, 20, 70, Color.white, 8); p.Circle(36, 18, 12, Color.white); }, 72, 128);
+    // Straight tapered stroke, pivot at the inner (thick) end, used as radiating impact lines.
+    public static Sprite Streak
+    {
+        get
+        {
+            if (Paint.Has("streak")) return Paint.Get("streak");
+            var p = new Paint(14, 48);
+            p.Poly(Color.white, 7 - 3.2f, 2, 7 + 3.2f, 2, 7 + 0.7f, 46, 7 - 0.7f, 46);
+            return p.Done("streak", new Vector2(.5f, 0.02f), 64);
+        }
+    }
     public static Sprite Impact
     {
         get
@@ -280,16 +291,18 @@ public static class Art
         // lit window + neighbour silhouette (pale light, not a second accent colour)
         u.R(4.15f, 1.7f, 1.45f, 1.55f, H("d8d2b8"), .02f);
         u.R(4.85f, 1.7f, .08f, 1.55f, Grey).R(4.15f, 2.42f, 1.45f, .08f, Grey);
-        u.C(4.88f, 2.55f, .22f, Stick).R(4.72f, 1.78f, .32f, .55f, Stick, .14f);
+        // Neighbour in the window: thin stroke + separate round head, short neck.
+        u.C(4.88f, 2.62f, .18f, Stick);
+        u.L(4.88f, 2.42f, 4.88f, 1.78f, .09f, Stick);
         // stick man with red bucket, walking left of the house
         float x = 1.15f, fy = .6f;
-        u.C(x, fy + 1.85f, .28f, Stick);
-        u.R(x - .09f, fy + .95f, .18f, .68f, Stick, .09f);
-        u.L(x - .02f, fy + 1.5f, x - .55f, fy + .95f, .14f, Stick);
-        u.L(x + .02f, fy + 1.5f, x + .35f, fy + 1.05f, .14f, Stick);
-        u.L(x - .05f, fy + .95f, x - .22f, fy, .15f, Stick);
-        u.L(x + .05f, fy + .95f, x + .28f, fy, .15f, Stick);
-        u.C(x - .55f, fy + .95f, .07f, Stick);
+        u.C(x, fy + 1.92f, .22f, Stick);                         // head
+        u.L(x, fy + 1.68f, x, fy + 1.00f, .10f, Stick);          // neck + torso (same thickness)
+        u.L(x, fy + 1.55f, x - .55f, fy + .95f, .10f, Stick);     // back arm
+        u.L(x, fy + 1.55f, x + .42f, fy + 1.08f, .10f, Stick);    // front arm
+        u.L(x, fy + 1.00f, x - .22f, fy, .10f, Stick);            // back leg
+        u.L(x, fy + 1.00f, x + .30f, fy, .10f, Stick);            // front leg
+        u.C(x - .55f, fy + .95f, .06f, Stick);
         u.C(x - .55f, fy + .55f, .2f, Red); u.R(x - .7f, fy + .55f, .3f, .38f, Red, .04f); // bucket
         u.L(x - .7f, fy + .88f, x - .4f, fy + .88f, .05f, Red);
         return u.Done("menuhero", .5f, 0);
