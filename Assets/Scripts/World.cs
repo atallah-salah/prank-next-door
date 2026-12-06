@@ -6,7 +6,8 @@ using UnityEngine;
 public class World
 {
     public readonly LevelDef def; public readonly int season; public readonly bool demo;
-    public Transform root; public float width; public int floors;
+    public Transform root, parallax; public float width; public int floors;
+    public void Parallax(float camX) { if (parallax != null) parallax.localPosition = new Vector3(camX * .55f, 0, 0); }
     public float timeLeft; public int score, combos, pranksDone; public float anger;
     public bool over; public string result = ""; // "", "win", "caught", "time"
     public readonly List<string> inventory = new List<string>();
@@ -27,6 +28,7 @@ public class World
     {
         public Transform root, pivot; public StickMan stick;
         public Vector2 pos; public int face = 1; public Pose pose = Pose.Stand; public float phase, speed, scaleMul = 1; public bool moving;
+        public float vel, faceT = 1, dustT; public int moveDir = 1; public Vector2 lastPos; public bool animInit; public SpriteRenderer shadow;
         public List<Vector2> path = new List<Vector2>();
         public int Floor => pos.y > FH * .5f ? 1 : 0;
         public bool OnStairs(World w) => w.def.stairBottom >= 0 && pos.y > .15f && pos.y < FH - .15f;
@@ -124,6 +126,58 @@ public class World
                 rs.transform.position = new Vector3(r * Art.RoomW, FloorY(f));
             }
         }
+        // ---- depth: parallax night city seen through the windows, lamp pools, moonlight, floor plane
+        parallax = new GameObject("parallax").transform; parallax.SetParent(root, false);
+        var sky = SR("sky", Art.NightSky(season), Color.white, -66, parallax);
+        sky.maskInteraction = SpriteMaskInteraction.VisibleInsideMask;
+        sky.transform.localPosition = new Vector3(width * .5f, 4.6f, 0); sky.transform.localScale = new Vector3(width + 60f, 1f, 1);
+        var moon = SR("moon", Art.Moon, Color.white, -65, parallax);
+        moon.maskInteraction = SpriteMaskInteraction.VisibleInsideMask;
+        moon.transform.localPosition = new Vector3(width * .28f, 6.2f, 0);
+        for (int i = -1; i * 16f < width * .6f + 18f; i++)
+        {
+            var city = SR("city", Art.NightCity(season), Color.white, -64, parallax);
+            city.maskInteraction = SpriteMaskInteraction.VisibleInsideMask;
+            city.transform.localPosition = new Vector3(i * 16f, -.2f, 0);
+        }
+        for (int f = 0; f < floors; f++)
+        {
+            float fy = FloorY(f);
+            var rooms = f == 0 ? d.rooms0 : d.rooms1;
+            // floor plane: a faint lit band under the line, fading into the dark
+            var fp = SR("floorplane", Art.FadeDown, new Color(1, 1, 1, .045f), -30, root);
+            fp.transform.position = new Vector3(width * .5f, fy - .02f - .475f); fp.transform.localScale = new Vector3(width + 4f, .95f, 1);
+            var bl = SR("bounce", Art.FadeUp, new Color(1, 1, 1, .022f), -48, root);
+            bl.transform.position = new Vector3(width * .5f, fy + .45f); bl.transform.localScale = new Vector3(width + 4f, .9f, 1);
+            for (int r = 0; r < rooms.Length; r++)
+            {
+                var style = rooms[r].Split('|')[1];
+                if (style == "beach" || style == "pool" || style == "balcony") continue;
+                float rx = r * Art.RoomW;
+                // window mask (glass is semi-transparent in the room sprite)
+                var mg = new GameObject("winmask"); mg.transform.SetParent(root, false);
+                var sm = mg.AddComponent<SpriteMask>(); sm.sprite = Art.White;
+                mg.transform.position = new Vector3(rx + 4.06f + .975f, fy + 1.748f + .9f); mg.transform.localScale = new Vector3(1.95f, 1.8f, 1);
+                // moonlight through the window onto the floor
+                var beam = SR("beam", Art.MoonBeam, new Color(.72f, .80f, 1f, .07f), -47, root);
+                beam.transform.position = new Vector3(rx + 5.03f, fy + 1.75f); beam.transform.localScale = new Vector3(1, 1, 1);
+                var wg = SR("winglow", Art.Glow, new Color(.6f, .7f, 1f, .05f), -49, root);
+                wg.transform.position = new Vector3(rx + 5.03f, fy + 2.65f); wg.transform.localScale = new Vector3(3.6f, 3.2f, 1);
+                // pendant lamp with a warm-white pool (neutral, crimson stays the only accent)
+                float lx = rx + 1.8f;
+                Box("cord", lx - .012f, fy + 3.72f, .024f, FH - 3.72f, Art.GreyDk, -44);
+                var shade = SR("lampshade", Art.LampShade, Color.white, -43, root);
+                shade.transform.position = new Vector3(lx, fy + 3.5f);
+                var bulb = SR("bulb", Art.Glow, new Color(1f, .95f, .82f, .55f), -42, root);
+                bulb.transform.position = new Vector3(lx, fy + 3.5f); bulb.transform.localScale = new Vector3(.32f, .2f, 1);
+                var cone = SR("lampcone", Art.LightCone, new Color(1f, .95f, .85f, .075f), -46, root);
+                cone.transform.position = new Vector3(lx, fy + 3.5f); cone.transform.localScale = new Vector3(1f, 1f, 1);
+                var halo = SR("halo", Art.Glow, new Color(1f, .95f, .85f, .06f), -49, root);
+                halo.transform.position = new Vector3(lx, fy + 3.4f); halo.transform.localScale = new Vector3(2.6f, 2.0f, 1);
+                var pool = SR("pool", Art.Glow, new Color(1f, .95f, .85f, .14f), -29, root);
+                pool.transform.position = new Vector3(lx, fy + .02f); pool.transform.localScale = new Vector3(3.6f, .5f, 1);
+            }
+        }
         // Thin grey floor lines (gap at the stairs on the upper floor).
         for (int f = 0; f < floors; f++)
         {
@@ -162,7 +216,13 @@ public class World
         p.icon = SR("icon", Icons.Get("hand"), Color.white, 40, p.tr); p.icon.transform.localScale = Vector3.one * .8f; p.icon.enabled = false;
         p.eyes = SR("eyes", Art.Player.head, Color.white, 21, p.tr); p.eyes.transform.localScale = Vector3.one * 1.15f; p.eyes.enabled = false;
         p.glow = SR("glow", Art.Glow, new Color(.88f, .12f, .12f, 0), 1, p.tr); p.glow.enabled = false;
-        p.bait = SR("bait", Art.White, Color.white, 125, p.tr); p.bait.enabled = false;
+        p.bait = SR("bait", Art.White, Color.white, 104, p.tr); p.bait.enabled = false;
+        if (pd.kind != "rug" && pd.kind != "stairspot" && src.y <= 0.01f && p.art.w > .3f)
+        {
+            var shd = SR("pshadow", Art.Glow, new Color(0, 0, 0, .5f), 1, root);
+            shd.transform.position = new Vector3(pd.x, FloorY(pd.floor) + .03f);
+            shd.transform.localScale = new Vector3(p.art.w * 1.15f, .26f, 1);
+        }
         props.Add(p);
     }
     void AddPet(PetDef d)
@@ -182,6 +242,8 @@ public class World
         a.pivot.localScale = new Vector3(scale, scale, 1);
         a.stick = a.pivot.gameObject.AddComponent<StickMan>();
         a.stick.Init(order * 10, scale);
+        a.shadow = SR("shadow", Art.Glow, new Color(0, 0, 0, .55f), 4, a.root);
+        a.shadow.transform.localPosition = new Vector3(0, .03f, 0);
         return a;
     }
 
@@ -204,14 +266,27 @@ public class World
         l.Add(new Vector2(Mathf.Clamp(tx, .45f, width - .45f), FloorY(tf)));
         return l;
     }
+    // Eased acceleration / deceleration: actors ramp up, brake into their target and
+    // plant-and-turn when the path reverses, instead of starting and stopping instantly.
+    const float Accel = 10f, Decel = 12f;
     bool StepPath(Actor a, float speed, float dt)
     {
         a.moving = false;
+        if (a.path.Count == 0) { a.vel = 0; return true; }
+        float remain = 0; Vector2 p0 = a.pos; foreach (var q in a.path) { remain += (q - p0).magnitude; p0 = q; }
+        var first = a.path[0] - a.pos;
+        int dir = Mathf.Abs(first.x) > .01f ? (first.x > 0 ? 1 : -1) : a.moveDir;
+        if (dir != a.moveDir && a.vel > .3f) a.vel *= .25f;
+        a.moveDir = dir;
+        float target = speed * (Mathf.Abs(first.y) > .01f ? .75f : 1f);
+        float want = Mathf.Min(target, Mathf.Sqrt(2f * Decel * remain) + .45f);
+        a.vel = a.vel < want ? Mathf.Min(want, a.vel + Accel * dt) : Mathf.Max(want, a.vel - Decel * dt);
+        float spd = Mathf.Max(.35f, a.vel);
         while (a.path.Count > 0)
         {
             var t = a.path[0]; var dlt = t - a.pos; float dist = dlt.magnitude;
             if (dist < .02f) { a.pos = t; a.path.RemoveAt(0); continue; }
-            float sp = speed * (Mathf.Abs(dlt.y) > .01f ? .75f : 1f); float mv = sp * dt;
+            float sp = spd; float mv = sp * dt;
             if (Mathf.Abs(dlt.x) > .01f) a.face = dlt.x > 0 ? 1 : -1;
             a.moving = true;
             if (mv >= dist) { a.pos = t; a.path.RemoveAt(0); dt -= dist / sp; if (dt <= 0) break; continue; }
@@ -501,7 +576,7 @@ public class World
         }
     }
 
-    bool rageFromWalk;
+    bool rageFromWalk, slipDust;
     void Trigger(Prank k)
     {
         rageFromWalk = ns == NS.Walk || ns == NS.Detour || ns == NS.Lure || ns == NS.Investigate;
@@ -520,6 +595,8 @@ public class World
         if (combo) popup?.Invoke(pos + new Vector2(0, 1.85f), "COMBO x" + combos + "\n+" + Levels.ComboBonus, Color.white);
         else popup?.Invoke(pos + new Vector2(0, 1.7f), k.d.name.ToUpper() + "!", Color.white);
         ImpactStreaks(pos + new Vector2(0, .85f));
+        RingFlash(pos + new Vector2(0, .85f));
+        slipDust = false;
         // Held red '!' next to the action, like concept 2.
         HeldBang(pos + new Vector2(.55f, 1.15f));
     }
@@ -531,6 +608,7 @@ public class World
         switch (fx)
         {
             case Fx.Slip: case Fx.Fall:
+                if (!slipDust && t > .52f) { slipDust = true; Burst(nb.pos + new Vector2(0, .08f), 7, new Color(1, 1, 1, .28f), 1.8f, .55f, Art.Puff, .32f, -.8f); shake?.Invoke(.25f); }
                 break;
             case Fx.Soak: case Fx.Freeze:
                 if (UnityEngine.Random.value < dt * 14) Burst(nb.pos + new Vector2(UnityEngine.Random.Range(-.5f, .5f), 2.3f), 1, Art.Red, .4f, .5f, Art.Drop, .16f, -7); break;
@@ -636,20 +714,28 @@ public class World
             if (ic == "need") { p.icon.sprite = Art.Item(p.prank.d.item); col = new Color(1, 1, 1, .45f); }
             else if (ic == "give") p.icon.sprite = Art.Item(p.d.gives);
             else p.icon.sprite = Icons.Get(ic);
-            float sc = ic == "need" || ic == "give" ? .7f : .7f;
-            if (ic == "hide" || ic == "exitno") col.a = .7f;
+            float sc = ic == "need" || ic == "give" ? .5f : .55f;
+            if (ic == "hide" || ic == "exitno") col.a = .6f;
+            if (ic == "need") col.a = .35f;
             p.icon.color = col; p.icon.transform.localScale = Vector3.one * sc;
-            float top = p.d.kind == "stairspot" ? 2.6f : p.art.h + .35f; if (p.d.kind == "rug") top = .9f;
-            p.icon.transform.localPosition = new Vector3(0, top, 0);
+            float top = p.d.kind == "stairspot" ? 2.6f : p.art.h + .32f; if (p.d.kind == "rug") top = .9f;
+            p.icon.transform.localPosition = new Vector3(0, top + Mathf.Sin(t * 2.2f + p.d.x) * .05f, 0);
         }
     }
 
     // --------------------------------------------------- stick-figure animation (IK mesh, see Stick.cs)
     void Animate(Actor a, float dt)
     {
-        if (a == null || a.stick == null) return;
+        if (a == null || a.stick == null || dt <= 0) return;
+        if (!a.animInit) { a.lastPos = a.pos; a.faceT = a.face; a.animInit = true; }
+        Vector2 dlt = a.pos - a.lastPos; a.lastPos = a.pos;
+        float meas = dlt.magnitude / dt; if (meas > 9f) meas = 0;   // teleports (level reset / debug)
         a.root.position = new Vector3(a.pos.x, a.pos.y, 0);
-        var s0 = a.pivot.localScale; a.pivot.localScale = new Vector3(Mathf.Abs(s0.x) * a.face, s0.y, 1);
+        a.pivot.localScale = new Vector3(a.scaleMul, a.scaleMul, 1);
+        a.pivot.localRotation = Quaternion.identity; a.pivot.localPosition = Vector3.zero;
+        // Smooth turn: facing eases through 0 so the figure narrows to a front-on read.
+        a.faceT = Mathf.MoveTowards(a.faceT, a.face, dt / .17f);
+        a.stick.facing = Mathf.Sin(a.faceT * Mathf.PI * .5f);
         bool chase = a == nb && ns == NS.Chase;
         bool rage = a == nb && ns == NS.Rage;
         var fx = rage && curPrank != null ? curPrank.d.fx : Fx.Rage;
@@ -657,10 +743,16 @@ public class World
         bool sneakNow = a == pl && sneak;
         if ((a.pose == Pose.Sit || a.pose == Pose.Bath) && a == nb && curProp != null)
             a.stick.seatY = Mathf.Clamp(SeatY(curProp) / Mathf.Max(.01f, a.scaleMul), .45f, 1.15f);
-        a.stick.Tick(dt, a.moving, sneakNow, chase, a.OnStairs(this), a.pose, rage, fx, rageT, a.face);
-        // Lie: rotate the whole seamless figure onto the floor.
-        if (!rage) { a.pivot.localRotation = Quaternion.identity; a.pivot.localPosition = Vector3.zero; }
+        a.stick.Tick(dt, meas / a.scaleMul, sneakNow, chase, a.OnStairs(this), a.pose, rage, fx, rageT, a.face);
         if (a == nb) a.stick.SetOrder(a.pose == Pose.Bath ? 15 : 110);
+        // Contact shadow: widens with the pose, shrinks and fades when airborne.
+        float lift = a.stick.AirLift;
+        float w = (a.stick.Extent * 1.05f + .35f) * a.scaleMul * (1 - .45f * lift);
+        a.shadow.transform.localScale = new Vector3(w, .2f * a.scaleMul * (1 - .3f * lift), 1);
+        a.shadow.color = new Color(0, 0, 0, .55f * (1 - .55f * lift));
+        a.shadow.enabled = !a.OnStairs(this);
+        // Run dust.
+        if (chase && meas > 1f) { a.dustT -= dt; if (a.dustT <= 0) { a.dustT = .2f; Burst(a.pos + new Vector2(-a.face * .25f, .06f), 1, new Color(1, 1, 1, .22f), .5f, .5f, Art.Puff, .2f, -.3f); } }
     }
 
     static float SeatY(Prop p)
@@ -710,6 +802,17 @@ public class World
             p.sr.transform.localRotation = Quaternion.Euler(0, 0, ang - 90f);
             p.sr.transform.localScale = Vector3.one * p.s0;
             p.sr.color = Art.Red;
+        }
+    }
+    void RingFlash(Vector2 at)
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            Part p = parts.Find(q => q.life <= 0);
+            if (p == null) { if (parts.Count > 260) return; p = new Part { sr = SR("p", Art.Ring, Art.Red, 149, fxRoot) }; parts.Add(p); }
+            p.sr.enabled = true; p.sr.sprite = i == 0 ? Art.Ring : Art.Glow; p.c = i == 0 ? new Color(.88f, .12f, .12f, .75f) : new Color(1f, 1f, 1f, .16f);
+            p.v = Vector2.zero; p.life = p.max = i == 0 ? .45f : .35f; p.s0 = i == 0 ? .3f : .8f; p.s1 = i == 0 ? 1.7f : 2.0f; p.grav = 0; p.spin = 0;
+            p.sr.transform.position = at; p.sr.transform.localRotation = Quaternion.identity;
         }
     }
     void HeldBang(Vector2 at)

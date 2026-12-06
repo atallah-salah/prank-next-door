@@ -110,6 +110,7 @@ public static class Art
             case "perch": N(.8f, 1.8f); u.C(.4f, .06f, .22f, gd).R(.35f, .06f, .1f, 1.4f, g).R(.1f, 1.4f, .6f, .08f, g, .04f); break;
             default: N(1, 1); u.R(0, 0, 1, 1, g, .08f); break;
         }
+        if (kind != "rug" && kind != "stairspot") u.p.Shade(.10f, -.22f);
         pa = new PropArt { w = w, h = h, y = y, sprite = u.Done("prop_" + kind) };
         props[kind] = pa; return pa;
     }
@@ -247,10 +248,12 @@ public static class Art
         {
             float ww = 78, wh = 72, wx = W * .58f, wy = Hh * .38f;
             p.Rect(wx - 4, wy - 4, ww + 8, wh + 8, Grey, 2);          // grey frame
-            p.Rect(wx, wy, ww, wh, Win, 1);                           // navy glass
+            for (int yy = (int)wy; yy < (int)(wy + wh); yy++) for (int xx = (int)wx; xx < (int)(wx + ww); xx++) p.Set(xx, yy, Color.clear);
+            p.Rect(wx, wy, ww, wh, Paint.A(Win, .30f), 1);            // tinted glass: the parallax city shows through
+            p.Poly(Paint.A(Color.white, .045f), wx + 8, wy, wx + 30, wy, wx + 58, wy + wh, wx + 36, wy + wh);   // sheen
             p.Rect(wx + ww / 2 - 2.5f, wy, 5, wh, Grey);
             p.Rect(wx, wy + wh / 2 - 2.5f, ww, 5, Grey);
-            for (int i = 0; i < 5; i++) p.Rect(wx + 6 + i * 13, wy + 6, 10, 10 + (i * 5) % 16, Paint.A(H("0e1528"), .65f));
+            p.Rect(wx - 8, wy - 9, ww + 16, 5, GreyLt, 2);            // sill
         }
         else if (style == "balcony")
         {
@@ -281,6 +284,117 @@ public static class Art
         for (int i = 0; i < hs.Length; i++) { int ww = 24 + (i * 7) % 18; p.Rect(x, 0, ww - 2, hs[i], c); if (i % 3 == 0) p.Rect(x + 4, hs[i] - 6, ww - 10, 6, c); x += ww; }
         return p.Done(key, new Vector2(.5f, 0), 48);
     }
+    // ---------------------------------------------------------------- lighting / depth sprites
+    static Color[] SkyTop = { H("080c18"), H("08121a"), H("0d0914") }, SkyLow = { H("1c2742"), H("1b3438"), H("2a1d3a") };
+    public static Sprite NightSky(int s)
+    {
+        string k = "nightsky" + s; if (Paint.Has(k)) return Paint.Get(k);
+        var p = new Paint(4, 96); p.VGrad(0, 0, 4, 96, SkyLow[s], SkyTop[s]);
+        return p.Done(k, new Vector2(.5f, .5f), 4);
+    }
+    public static Sprite Moon => P1("moon", p =>
+    {
+        for (int y = 0; y < 96; y++) for (int x = 0; x < 96; x++)
+        {
+            float d = new Vector2(x - 47.5f, y - 47.5f).magnitude;
+            float halo = Mathf.Clamp01(1 - d / 47f); p.Set(x, y, new Color(.85f, .88f, .95f, halo * halo * .28f));
+        }
+        p.Circle(48, 48, 15, H("dfe2ea"));
+        p.Circle(43, 52, 4, Paint.A(H("c4c8d2"), .8f)).Circle(53, 43, 3, Paint.A(H("c4c8d2"), .7f));
+    }, 96);
+    public static Sprite NightCity(int s)
+    {
+        string k = "nightcity" + s; if (Paint.Has(k)) return Paint.Get(k);
+        var p = new Paint(1024, 384); var rnd = new System.Random(7 + s);
+        Color far = Color.Lerp(SkyLow[s], SkyTop[s], .55f), near = Color.Lerp(SkyTop[s], Color.black, .25f);
+        Color lit = Paint.A(H("d9cfa6"), .55f);
+        for (int layer = 0; layer < 2; layer++)
+        {
+            int x = layer == 0 ? -20 : 0;
+            while (x < 1024)
+            {
+                int bw = rnd.Next(44, 120), bh = layer == 0 ? rnd.Next(110, 260) : rnd.Next(50, 170);
+                if (layer == 0 && rnd.NextDouble() < .18) bh = rnd.Next(280, 360);
+                var c = layer == 0 ? far : near;
+                p.Rect(x, 0, bw - 3, bh, c);
+                if (layer == 0 && rnd.NextDouble() < .3) p.Rect(x + bw / 2 - 2, bh, 4, 18, c);
+                for (int wy = 14; wy < bh - 10; wy += 15) for (int wx = x + 8; wx < x + bw - 12; wx += 12)
+                    if (rnd.NextDouble() < (layer == 0 ? .10 : .16)) p.Rect(wx, wy, 5, 7, layer == 0 ? Paint.A(lit, .3f) : lit);
+                x += bw + rnd.Next(0, 10);
+            }
+        }
+        return p.Done(k, new Vector2(0, 0), 64);
+    }
+    public static Sprite FadeDown => P1("fadedown", p => { for (int y = 0; y < 64; y++) { float a = y / 63f; a = a * a; for (int x = 0; x < 64; x++) p.Set(x, y, new Color(1, 1, 1, a)); } }, 64);
+    public static Sprite FadeUp => P1("fadeup", p => { for (int y = 0; y < 64; y++) { float a = 1 - y / 63f; a = a * a; for (int x = 0; x < 64; x++) p.Set(x, y, new Color(1, 1, 1, a)); } }, 64);
+    // Light cone from a pendant lamp: narrow at the shade, wide on the floor, soft edges.
+    public static Sprite LightCone
+    {
+        get
+        {
+            if (Paint.Has("lightcone")) return Paint.Get("lightcone");
+            const float k = 40f, top = .45f, bot = 3.4f, hh = 3.5f; int W = (int)(bot * k) + 8, Hh = (int)(hh * k);
+            var p = new Paint(W, Hh);
+            for (int y = 0; y < Hh; y++)
+            {
+                float v = 1 - y / (float)(Hh - 1);                 // 0 at the lamp, 1 on the floor
+                float half = Mathf.Lerp(top, bot, v) * .5f * k, cx = W * .5f;
+                for (int x = 0; x < W; x++)
+                {
+                    float e = Mathf.Clamp01((half - Mathf.Abs(x + .5f - cx)) / (.35f * k * (.3f + v)));
+                    float a = e * e * (3 - 2 * e) * (1 - .55f * v);
+                    if (a > 0) p.Set(x, y, new Color(1, 1, 1, a));
+                }
+            }
+            return p.Done("lightcone", new Vector2(.5f, 1f), k);
+        }
+    }
+    // Moonlight falling from a window onto the floor (slants down-left).
+    public static Sprite MoonBeam
+    {
+        get
+        {
+            if (Paint.Has("moonbeam")) return Paint.Get("moonbeam");
+            const float k = 40f, ww = 1.95f, hh = 1.75f, slant = 1.25f, grow = .35f;
+            int W = (int)((ww + slant + grow * 2 + .4f) * k), Hh = (int)(hh * k);
+            float ox = (slant + grow + .2f) * k;                       // pixel x of the window's left edge at the top
+            var p = new Paint(W, Hh);
+            for (int y = 0; y < Hh; y++)
+            {
+                float v = 1 - y / (float)(Hh - 1);
+                float l = ox - (slant * v + grow * v) * k, r = ox + ww * k - slant * v * k + grow * v * k;
+                for (int x = 0; x < W; x++)
+                {
+                    float px = x + .5f, edge = Mathf.Min(px - l, r - px) / (.25f * k);
+                    float e = Mathf.Clamp01(edge);
+                    float a = e * e * (3 - 2 * e) * (1 - .6f * v);
+                    if (a > 0) p.Set(x, y, new Color(1, 1, 1, a));
+                }
+            }
+            return p.Done("moonbeam", new Vector2((ox + ww * k * .5f) / W, 1f), k);
+        }
+    }
+    public static Sprite LampShade
+    {
+        get
+        {
+            if (Paint.Has("lampshade")) return Paint.Get("lampshade");
+            var u = new U(.62f, .32f, 3);
+            u.Pg(H("4c4c52"), .02f, .02f, .60f, .02f, .44f, .26f, .18f, .26f).R(.24f, .24f, .14f, .07f, H("3e3e44"), .02f).R(0, 0, .62f, .04f, H("6a6a70"), .02f);
+            u.p.Shade(.12f, -.1f);
+            return u.Done("lampshade", .5f, 0);
+        }
+    }
+    public static Sprite Vignette => P1("vignette", p =>
+    {
+        for (int y = 0; y < 256; y++) for (int x = 0; x < 256; x++)
+        {
+            float dx = (x - 127.5f) / 127.5f, dy = (y - 127.5f) / 127.5f; float r = Mathf.Sqrt(dx * dx * .85f + dy * dy * 1.1f);
+            float a = Mathf.Clamp01((r - .55f) / .75f); a = a * a * (3 - 2 * a);
+            p.Set(x, y, new Color(0, 0, 0, a * .62f));
+        }
+    }, 256);
+
     public static Sprite MenuHero()
     {
         if (Paint.Has("menuhero")) return Paint.Get("menuhero");

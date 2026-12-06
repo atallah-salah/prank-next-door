@@ -32,7 +32,13 @@ public class Game : MonoBehaviour
 
     void Awake()
     {
-        I = this; Application.targetFrameRate = 60; QualitySettings.vSyncCount = 0; Input.multiTouchEnabled = true;
+        I = this;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        Application.targetFrameRate = -1;   // browser requestAnimationFrame pacing: no setTimeout jitter
+#else
+        Application.targetFrameRate = 60;
+#endif
+        QualitySettings.vSyncCount = 0; Input.multiTouchEnabled = true;
         cam = Camera.main; cam.orthographic = true; cam.backgroundColor = Art.SeasonDark[0];
         Sfx.Init(gameObject);
         BuildUI();
@@ -57,6 +63,12 @@ public class Game : MonoBehaviour
         else if (a[0] == "sneak") ToggleSneak();
         else if (a[0] == "speed") dbgSpeed = float.Parse(arg, System.Globalization.CultureInfo.InvariantCulture);
         else if (a[0] == "dump" && W != null) Debug.Log(W.Dump());
+        else if (a[0] == "adv" && W != null)   // deterministic frame step for motion capture (use with speed 0)
+        {
+            float d = float.Parse(arg, System.Globalization.CultureInfo.InvariantCulture);
+            float wdt = d; while (wdt > 0) { float step = Mathf.Min(wdt, .05f); W.Update(step); wdt -= step; }
+            FrameCamera(false, d); UpdatePops(d);
+        }
         else if (W != null) W.Cheat(a[0], arg);
     }
 
@@ -167,8 +179,8 @@ public class Game : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Escape)) { if (st == St.Play) Pause(); else if (st == St.Pause) Resume(); }
         if (st == St.Play && Input.GetKeyDown(KeyCode.S)) ToggleSneak();
         if (st == St.Intro && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return))) BeginPlay();
-        FrameCamera(false);
-        UpdatePops(dt);
+        FrameCamera(false, dt * dbgSpeed);
+        UpdatePops(dt * dbgSpeed);
         // result animation
         if (st == St.Result) AnimateResult(dt);
         fadeA = Mathf.Max(0, fadeA - dt * 2.5f); fade.color = new Color(0, 0, 0, fadeA); fade.raycastTarget = fadeA > .5f;
@@ -189,7 +201,8 @@ public class Game : MonoBehaviour
             W.Tap(cam.ScreenToWorldPoint(Input.mousePosition));
     }
 
-    void FrameCamera(bool snap)
+    Vector3 camVel; float sizeVel, lookAhead, lookVel;
+    void FrameCamera(bool snap, float dt = 0)
     {
         if (W == null) return;
         float aspect = (float)Screen.width / Mathf.Max(1, Screen.height);
@@ -200,7 +213,9 @@ public class Game : MonoBehaviour
         Vector2 focus = W.pl != null ? W.pl.pos : W.nb.pos;
         if (st == St.Intro && W.nb != null) focus = Vector2.Lerp(focus, W.nb.pos, .35f);
         float halfW = size * aspect;
-        float cx = Mathf.Clamp(focus.x, halfW - .5f, Mathf.Max(halfW - .5f, W.width - halfW + .5f));
+        // look-ahead in the walking direction, itself smoothed so a turnaround doesn't whip the view
+        if (W.pl != null && play) { float la = W.pl.moving ? W.pl.moveDir * Mathf.Min(1.2f, W.pl.vel * .45f) : lookAhead * .6f; lookAhead = dt > 0 ? Mathf.SmoothDamp(lookAhead, la, ref lookVel, .6f, 99f, dt) : la; }
+        float cx = Mathf.Clamp(focus.x + lookAhead, halfW - .5f, Mathf.Max(halfW - .5f, W.width - halfW + .5f));
         float floorY = W.pl != null ? (W.pl.OnStairs(W) ? W.pl.pos.y : W.pl.Floor * Art.FloorH) : (W.nb.Floor * Art.FloorH);
         if (st != St.Play && st != St.Pause && W.nb != null) floorY = W.nb.Floor * Art.FloorH;
         float viewH = size * 2f;
@@ -208,9 +223,17 @@ public class Game : MonoBehaviour
         float cy = floorY + viewH * .32f;
         if (!play) { cx = W.width / 2f; cy = (W.floors * Art.FloorH) * .45f; size = Mathf.Max(size, (W.floors * Art.FloorH + 1.5f) / 2f); }
         var want = new Vector3(cx, cy, -10);
-        camPos = snap ? want : Vector3.Lerp(camPos, want, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 5));
-        cam.orthographicSize = snap ? size : Mathf.Lerp(cam.orthographicSize, size, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 5));
-        shake = Mathf.Max(0, shake - Time.unscaledDeltaTime * 1.6f);
+        // critically-damped follow (SmoothDamp) instead of a frame-rate dependent lerp: no jitter, eases in and out
+        if (snap || dt <= 0) { if (snap) { camPos = want; camVel = Vector3.zero; sizeVel = 0; cam.orthographicSize = size; } }
+        else
+        {
+            camPos.x = Mathf.SmoothDamp(camPos.x, want.x, ref camVel.x, .3f, 60f, dt);
+            camPos.y = Mathf.SmoothDamp(camPos.y, want.y, ref camVel.y, .38f, 60f, dt);
+            camPos.z = -10;
+            cam.orthographicSize = Mathf.SmoothDamp(cam.orthographicSize, size, ref sizeVel, .3f, 99f, dt);
+        }
+        W.Parallax(camPos.x);
+        shake = Mathf.Max(0, shake - dt * 1.6f);
         var off = shake > 0 ? (Vector3)(Random.insideUnitCircle * shake * .25f) : Vector3.zero;
         cam.transform.position = camPos + off;
 
@@ -444,6 +467,7 @@ public class Game : MonoBehaviour
         UI.Btn(rt, "EPISODES", greyBtn, new Vector2(.5f, 0), new Vector2(0, 52), new Vector2(190, 60), () => ShowEpisodes(cur.season), 24);
         resNext = UI.Btn(rt, "NEXT", whiteBtn, new Vector2(.5f, 0), new Vector2(210, 52), new Vector2(180, 60), () => StartLevel(curIdx + 1), 24);
 
+        var vig = UI.Img(C, "vignette", Art.Vignette, Color.white, Vector2.zero, Vector2.one, new Vector2(.5f, .5f), Vector2.zero, Vector2.zero); vig.raycastTarget = false; vig.transform.SetSiblingIndex(0);
         flash = UI.Img(C, "flash", Art.White, new Color(1, 1, 1, 0), Vector2.zero, Vector2.one, new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
         fade = UI.Img(C, "fade", Art.White, Color.black, Vector2.zero, Vector2.one, new Vector2(.5f, .5f), Vector2.zero, Vector2.zero);
         rotateRoot = UI.Full(C, "rotate").gameObject;
