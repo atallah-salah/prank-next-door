@@ -13,7 +13,7 @@ public static class HellBuild
         System.IO.Directory.CreateDirectory("Assets/Scenes");
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         var cam = new GameObject("Main Camera").AddComponent<Camera>(); cam.tag = "MainCamera"; cam.orthographic = true; cam.orthographicSize = 7;
-        cam.transform.position = new Vector3(0, 0, -10); cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color32(14, 14, 16, 255);
+        cam.transform.position = new Vector3(0, 0, -10); cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color32(59, 33, 64, 255);
         cam.gameObject.AddComponent<AudioListener>();
         var es = new GameObject("EventSystem"); es.AddComponent<EventSystem>(); es.AddComponent<StandaloneInputModule>();
         new GameObject("Game").AddComponent<Game>();

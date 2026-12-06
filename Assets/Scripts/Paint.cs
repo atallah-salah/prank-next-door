@@ -102,21 +102,6 @@ public class Paint
         return this;
     }
 
-    public void Set(int x, int y, Color c) { if (x >= 0 && y >= 0 && x < W && y < H) px[y * W + x] = c; }
-    // Soft vertical light falloff on painted pixels: lighter top, darker base (keeps alpha).
-    public Paint Shade(float top, float bottom)
-    {
-        for (int y = 0; y < H; y++)
-        {
-            float f = Mathf.Lerp(bottom, top, y / (float)Mathf.Max(1, H - 1));
-            for (int x = 0; x < W; x++)
-            {
-                var c = px[y * W + x]; if (c.a <= 0) continue;
-                var n = f >= 0 ? Color.Lerp(c, Color.white, f) : Color.Lerp(c, Color.black, -f); n.a = c.a; px[y * W + x] = n;
-            }
-        }
-        return this;
-    }
     public Sprite Done(string key, Vector2 pivot, float ppu, bool repeat = false, Vector4 border = default)
     {
         var t = new Texture2D(W, H, TextureFormat.RGBA32, false);

@@ -23,7 +23,6 @@ Sources: Wikipedia, MobyGames, TV Tropes, a GameFAQs review and the Steam guide 
 - **Scoring**: each prank raises the audience rating. An *anger meter* fills per prank and cools down over time. Hitting him
   with another prank before it cools gives an "enrage" bonus (+3% in the original). There's a time limit and a required %.
   100% = every prank plus every possible chain.
-- **Look**: faceless thick white stick figures (emotion from pose only, no faces), flat charcoal rooms and grey props, dark-blue windows, crimson as the only accent (pranks, vision cone, alerts, UI highlights). Seasons share that minimal style, distinguished by a slight tint and a few props (beach sea/umbrellas, manor candelabras). Animation is snappy and puppet-like.
 - **Feel**: slapstick cartoon reactions, gibberish yelling, laugh track, a TV-show presentation (cameras, ratings), and
   short, replayable puzzle levels that reward learning the routine.
 
